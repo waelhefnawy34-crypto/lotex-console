@@ -1,5 +1,5 @@
 // ===== Lotex core: data model and business rules (no DOM) =====
-const KEYS=['branches','taxes','categories','items','suppliers','products','modifiers','combos','customers','promos','zones','reasons','orders','purchases','transfers','counts','productions','waste','moves','purchasing','qadjust','cadjust','taxgroups','tags','sheets'];
+const KEYS=['branches','taxes','categories','items','suppliers','products','modifiers','combos','customers','promos','zones','reasons','orders','purchases','transfers','counts','productions','waste','moves','purchasing','qadjust','cadjust','taxgroups','tags','sheets','users','roles','stations','invoices','held'];
 let ME='المدير';const OTYPES=['محلي','استلام','توصيل','سيارة'];
 let S=blank();
 function blank(){const o={};KEYS.forEach(k=>o[k]=[]);o.meta={seq:{}};return o}
@@ -40,11 +40,11 @@ function placeOrder(d){const p=priceOrder(d);if(!p.lines.length)throw new Error(
  const otype=d.type||(d.zone?'توصيل':'محلي');for(const l of p.lines){const acc=lineUsage(l,otype);const pr=l.kind==='product'?byId('products',l.pid):null;l.cost=pr&&pr.costMethod==='fixed'?r2((+pr.fcost||0)*l.qty):usageCost(acc);cost+=l.cost;for(const k in acc)move(d.branch,k,-acc[k],'sale',ref,date)}
  const pay=(d.pay&&d.pay.length)?d.pay.map(x=>({...x,amount:+x.amount||p.total})):[{method:'نقدي',amount:p.total}];
  const day=date.slice(0,10);const numb=S.orders.filter(x=>x.branch===d.branch&&x.date.slice(0,10)===day).length+1;
- const o={id:uid(),ref,num:numb,type:otype,guests:+d.guests||1,createdBy:d.createdBy||ME,closedBy:d.createdBy||ME,branch:d.branch,customer:d.customer||'',source:d.source||'كاشير',zone:d.zone||'',promo:d.promo||'',date,status:'تم',...p,cost:r2(cost),pay,refund:0};
- S.orders.push(o);
+ const o={id:uid(),ref,num:numb,table:d.table||'',notes:d.notes||'',tendered:+d.tendered||0,change:+d.change||0,kds:d.kitchen===false?null:{st:'جديد',t0:Date.now()},type:otype,guests:+d.guests||1,createdBy:d.createdBy||ME,closedBy:d.createdBy||ME,branch:d.branch,customer:d.customer||'',source:d.source||'كاشير',zone:d.zone||'',promo:d.promo||'',date,status:'تم',...p,cost:r2(cost),pay,refund:0};
+ S.orders.push(o);issueInvoice(o);
  if(o.customer){const c=byId('customers',o.customer);if(c){const paid=pay.filter(x=>x.method!=='آجل').reduce((a,x)=>a+ +x.amount,0);c.balance=r2((+c.balance||0)-(o.total-paid))}}
  return o}
-function returnOrder(id,restock,reason){const o=byId('orders',id);if(!o||o.status!=='تم')throw new Error('لا يمكن إرجاع هذا الطلب');o.status='مرتجع';o.refund=o.total;o.reason=reason||'';o.returned=localStamp();o.returnedBy=ME;o.wasted=!restock;
+function returnOrder(id,restock,reason){const o=byId('orders',id);if(!o||o.status!=='تم')throw new Error('لا يمكن إرجاع هذا الطلب');o.status='مرتجع';o.refund=o.total;o.reason=reason||'';o.returned=localStamp();o.returnedBy=ME;o.wasted=!restock;issueInvoice(o,true);if(o.kds&&o.kds.st!=='تم التسليم')o.kds.st='تم التسليم';
  if(restock)for(const m of S.moves.filter(m=>m.ref===o.ref&&m.type==='sale'))move(m.branch,m.item,-m.qty,'return',o.ref);return o}
 
 // ---- purchasing, transfers, counts, production, waste ----
@@ -79,6 +79,30 @@ function produce(branch,item,qty){const it=byId('items',item);if(!it||!(it.recip
  inbound(branch,item,qty,qty?cost/qty:0,'production',ref);const p={id:uid(),ref,type:'إنتاج',status:'مغلق',branch,item,qty,cost:r2(cost),date:localStamp(),createdBy:ME};S.productions.push(p);return p}
 function recordWaste(branch,item,qty,reason){const it=byId('items',item);const ref=nextRef('WS');move(branch,item,-qty,'waste',ref);const w={id:uid(),ref,branch,item,qty,reason,value:r2(qty*(it?it.cost:0)),date:localStamp(),createdBy:ME};S.waste.push(w);return w}
 
+// ---- e-invoicing (ZATCA phase 1 QR + local hash chain) ----
+function sha256(str){const b=[...unescape(encodeURIComponent(str))].map(c=>c.charCodeAt(0));const K=[],H=[];let n=2,c=0;const isP=x=>{for(let i=2;i*i<=x;i++)if(x%i===0)return false;return true};const fr=x=>((x-Math.floor(x))*4294967296)|0;
+ while(c<64){if(isP(n)){if(c<8)H[c]=fr(Math.pow(n,1/2));K[c++]=fr(Math.pow(n,1/3))}n++}
+ const l=b.length*8;b.push(0x80);while(b.length%64!==56)b.push(0);for(let i=7;i>=0;i--)b.push(i>3?0:(l>>>(i*8))&255);
+ const W=new Array(64),r=(x,k)=>(x>>>k)|(x<<(32-k));
+ for(let j=0;j<b.length;j+=64){for(let i=0;i<16;i++)W[i]=(b[j+i*4]<<24)|(b[j+i*4+1]<<16)|(b[j+i*4+2]<<8)|b[j+i*4+3];
+  for(let i=16;i<64;i++){const s0=r(W[i-15],7)^r(W[i-15],18)^(W[i-15]>>>3),s1=r(W[i-2],17)^r(W[i-2],19)^(W[i-2]>>>10);W[i]=(W[i-16]+s0+W[i-7]+s1)|0}
+  let [a,bb,cc,d,e,f,g,h]=H;for(let i=0;i<64;i++){const t1=(h+(r(e,6)^r(e,11)^r(e,25))+((e&f)^(~e&g))+K[i]+W[i])|0,t2=((r(a,2)^r(a,13)^r(a,22))+((a&bb)^(a&cc)^(bb&cc)))|0;h=g;g=f;f=e;e=(d+t1)|0;d=cc;cc=bb;bb=a;a=(t1+t2)|0}
+  H[0]=(H[0]+a)|0;H[1]=(H[1]+bb)|0;H[2]=(H[2]+cc)|0;H[3]=(H[3]+d)|0;H[4]=(H[4]+e)|0;H[5]=(H[5]+f)|0;H[6]=(H[6]+g)|0;H[7]=(H[7]+h)|0}
+ return H.map(x=>(x>>>0).toString(16).padStart(8,'0')).join('')}
+const b64=bytes=>{let s='';bytes.forEach(x=>s+=String.fromCharCode(x));return typeof btoa!=='undefined'?btoa(s):Buffer.from(s,'binary').toString('base64')};
+const utf8=s=>[...unescape(encodeURIComponent(String(s)))].map(c=>c.charCodeAt(0));
+function zatcaTLV(seller,vat,iso,total,tax){const out=[];[seller,vat,iso,total,tax].forEach((v,i)=>{const d=utf8(v);out.push(i+1,d.length,...d)});return b64(out)}
+const PIH0='NWZlY2ViNjZmZmM4NmYzOGQ5NTI3ODZjNmQ2OTZjNzljMmRiYzIzOWRkNGU5MWI0NjcyOWQ3M2EyN2ZiNTdlOQ==';
+const uuid4=()=>'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)});
+function issueInvoice(o,credit){const co=S.meta.co||{};const prev=S.invoices[S.invoices.length-1];const icv=(prev?prev.icv:0)+1;const total=credit?o.refund:o.total;const tax=o.tax;
+ const iso=o.date.replace(' ','T')+':00';const inv={id:uid(),num:nextRef(credit?'CN':'INV'),icv,uuid:uuid4(),kind:credit?'إشعار دائن':'فاتورة ضريبية مبسطة',order:o.ref,branch:o.branch,source:o.source,date:credit?(o.returned||localStamp()):o.date,total:r2(total),tax:r2(tax),net:r2(total-tax),pih:prev?prev.hash:PIH0,status:co.vat?'جاهزة للربط':'ينقصها الرقم الضريبي'};
+ if(credit)inv.ref0=o.invoice;inv.qr=zatcaTLV(co.name||'',co.vat||'',iso,inv.total.toFixed(2),inv.tax.toFixed(2));inv.hash=(sha256([inv.num,inv.uuid,inv.icv,inv.pih,inv.date,inv.total,inv.tax,co.vat||''].join('|')));
+ S.invoices.push(inv);if(credit)o.creditNote=inv.num;else o.invoice=inv.num;return inv}
+// ---- kitchen display ----
+const KDS_ST=['جديد','قيد التحضير','جاهز','تم التسليم'];
+function kdsAdvance(id){const o=byId('orders',id);if(!o||!o.kds)throw new Error('الطلب ليس في شاشة المطبخ');const i=KDS_ST.indexOf(o.kds.st);if(i>=3)return o;o.kds.st=KDS_ST[i+1];o.kds[['','started','ready','served'][i+1]]=Date.now();return o}
+// ---- permissions ----
+const PERMS=[['act.discount','تطبيق الخصومات في الكاشير'],['act.return','إرجاع الطلبات'],['act.approve','تأكيد ورفض واستلام طلبات الشراء والتحويل'],['act.close','إغلاق الجرد والتعديلات ومستندات الشراء'],['act.delete','حذف السجلات'],['act.data','إدارة البيانات والإعدادات']];
 // ---- analytics ----
 function ordersIn(from,to,branch){return S.orders.filter(o=>o.date.slice(0,10)>=from&&o.date.slice(0,10)<=to&&(!branch||o.branch===branch))}
 function kpis(list){const ok=list.filter(o=>o.status==='تم');const net=ok.reduce((a,o)=>a+o.sub-o.disc,0);const cost=ok.reduce((a,o)=>a+o.cost,0);
@@ -90,6 +114,7 @@ function productSales(list){const m={};for(const o of list)if(o.status==='تم')
 // ---- demo data ----
 function seedDemo(now=new Date()){S=blank();let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;const pick=a=>a[Math.floor(rnd()*a.length)];
  const add=(k,o)=>{o.id=o.id||uid();S[k].push(o);return o.id};
+ S.meta.co={name:'مقهى لوتكس التجريبي',vat:'300000000000003',cr:'1010000000',address:'الرياض، حي الملقا'};
  const B=[['الفرع الرئيسي','B01'],['فرع العليا','B02'],['عربة الطعام','B03'],['المخزن المركزي','W01']].map(([n,c])=>add('branches',{name:n,code:c}));
  const T15=add('taxes',{name:'ضريبة القيمة المضافة 15%',rate:15,on:[]}),T0=add('taxes',{name:'معفى',rate:0,on:[]});add('taxgroups',{name:'المجموعة الأساسية',code:'TG-1',taxes:[T15]});
  ['مواد سريعة التلف','مواد جافة'].forEach(n=>add('tags',{name:n,kind:'مواد المخزون'}));['عميل مميز'].forEach(n=>add('tags',{name:n,kind:'العملاء'}));
@@ -112,6 +137,9 @@ function seedDemo(now=new Date()){S=blank();let seed=7;const rnd=()=>(seed=(seed
  ].forEach(a=>P[a[0]]=prod(...a));
  const CB=add('combos',{name:'فطور لاتيه وكرواسون',price:22,tax:T15,products:[P['لاتيه'],P['كرواسون زبدة']]});
  const cust=[['عبدالله السبيعي','0501234567'],['نورة القحطاني','0502345678'],['فهد الدوسري','0503456789'],['سارة العتيبي','0504567890'],['خالد الشهري','0505678901'],['ريم الزهراني','0506789012']].map(([n,p])=>add('customers',{name:n,phone:p,email:'',balance:0,black:false,deleted:false}));
+ const RA=add('roles',{name:'مدير النظام',all:true,perms:[]});const RC=add('roles',{name:'كاشير',perms:['pos','orders','customers','kds','act.discount']});add('roles',{name:'مشرف فرع',perms:['dashboard','pos','orders','customers','kds','items','transfers','counts','waste','r-sales','r-pay','act.return','act.discount','act.approve','act.close']});add('roles',{name:'موظف مخزون',perms:['items','suppliers','purchases','transfers','purchasing','xfers','productions','waste','counts','sheets','qadjust','r-inv','act.close']});
+ add('users',{name:'المدير',email:'',pin:'',role:RA,branches:[],active:true});add('users',{name:'أحمد الكاشير',email:'',pin:'1234',role:RC,branches:[B[0]],active:true});
+ add('stations',{name:'بار المشروبات',cats:[C['مشروبات ساخنة'],C['مشروبات باردة']]});add('stations',{name:'المطبخ',cats:[C['ساندويتشات'],C['حلويات']]});
  const PR=add('promos',{name:'خصم الصباح 10%',type:'percent',value:10,active:true});add('promos',{name:'خصم 5 ريال',type:'fixed',value:5,active:false});
  const Z=[['حي الملقا',8],['حي النرجس',10],['حي الياسمين',12]].map(([n,f])=>add('zones',{name:n,fee:f}));
  [['تصحيح رصيد','تعديل الكمية'],['خطأ في الطلب','إرجاع'],['تأخر التوصيل','إرجاع'],['انتهاء صلاحية','هدر'],['تلف أثناء التحضير','هدر'],['فرق جرد','جرد']].forEach(([n,k])=>add('reasons',{name:n,kind:k}));
@@ -132,6 +160,7 @@ function seedDemo(now=new Date()){S=blank();let seed=7;const rnd=()=>(seed=(seed
   placeOrder({branch:b,customer:rnd()<0.35?pick(cust):'',source:src,zone,type:src!=='كاشير'?'توصيل':pick(['محلي','محلي','استلام','سيارة']),guests:1+Math.floor(rnd()*3),promo:h<10&&rnd()<0.4?PR:'',date:stamp(d,h,Math.floor(rnd()*60)),lines,pay:[{method:src==='كاشير'?pick(pay):'تطبيق التوصيل',amount:0}]});
   const ord=S.orders[S.orders.length-1];
   if(rnd()<0.02)returnOrder(ord.id,false,'خطأ في الطلب')}}
+ S.orders.forEach(o=>{const t0=new Date(o.date.replace(' ','T')).getTime();const fi=S.orders.length-S.orders.indexOf(o);const fresh=fi<=7&&o.status==='تم';const t=fresh?Date.now()-fi*150000:t0;if(fresh){const k=rnd();o.kds={st:k<0.4?'جديد':k<0.75?'قيد التحضير':'جاهز',t0:t,started:k>=0.4?t+60000:null,ready:k>=0.75?t+5*60000:null}}else{const p=(3+rnd()*14)*60000;o.kds={st:'تم التسليم',t0:t,started:t+40000,ready:t+p,served:t+p+60000}}});
  S.moves.forEach(m=>{if(m.type==='sale'){const o=S.orders.find(x=>x.ref===m.ref);if(o)m.date=o.date}});
  // a closed count last week and a draft PO
  const c=newCount(B[0]);c.lines.forEach(l=>{if(rnd()<0.4)l.counted=r3(l.expected*(0.95+rnd()*0.04))});closeCount(c.id);
@@ -143,4 +172,4 @@ function seedDemo(now=new Date()){S=blank();let seed=7;const rnd=()=>(seed=(seed
  const tr3={id:uid(),created:localStamp(),from:B[3],to:B[1],status:'مسودة',date:localDate(now),lines:[{item:I['أكواب ورقية'],qty:500},{item:I['سكر'],qty:3}]};S.transfers.push(tr3);sendTransfer(tr3.id);
  S.transfers.push({id:uid(),created:localStamp(),from:B[3],to:B[2],status:'مسودة',date:'',lines:[{item:I['حليب طازج'],qty:20}]});
  return S}
-if(typeof module!=='undefined')module.exports={get S(){return S},set S(v){S=v},KEYS,sendPurchase,closePurchasing,closeQty,closeCost,taxRate,blank,seedDemo,stock,placeOrder,returnOrder,receivePurchase,completeTransfer,sendTransfer,acceptTransfer,newCount,closeCount,produce,recordWaste,kpis,ordersIn,productSales,productCost,priceOrder,localDate};
+if(typeof module!=='undefined')module.exports={sha256,zatcaTLV,kdsAdvance,issueInvoice,get S(){return S},set S(v){S=v},KEYS,sendPurchase,closePurchasing,closeQty,closeCost,taxRate,blank,seedDemo,stock,placeOrder,returnOrder,receivePurchase,completeTransfer,sendTransfer,acceptTransfer,newCount,closeCount,produce,recordWaste,kpis,ordersIn,productSales,productCost,priceOrder,localDate};
