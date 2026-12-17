@@ -1,5 +1,5 @@
 // ===== Lotex core: data model and business rules (no DOM) =====
-const KEYS=['branches','taxes','categories','items','suppliers','products','modifiers','combos','customers','promos','zones','reasons','orders','purchases','transfers','counts','productions','waste','moves','purchasing','qadjust','cadjust','taxgroups','tags','sheets','users','roles','stations','invoices','held','spots'];
+const KEYS=['branches','taxes','categories','items','suppliers','products','modifiers','combos','customers','promos','zones','reasons','orders','purchases','transfers','counts','productions','waste','moves','purchasing','qadjust','cadjust','taxgroups','tags','sheets','users','roles','stations','invoices','held','spots','devices','paymethods','charges'];
 let ME='المدير';const OTYPES=['محلي','استلام','توصيل','سيارة'];
 let S=blank();
 function blank(){const o={};KEYS.forEach(k=>o[k]=[]);o.meta={seq:{}};return o}
@@ -34,15 +34,16 @@ function priceOrder(d){let sub=0,tax=0;const inc=S.meta.taxInclusive;const lines
  const pr=d.promo?byId('promos',d.promo):null;let disc=0;if(pr&&pr.active)disc=pr.type==='percent'?r2(sub*pr.value/100):Math.min(sub,+pr.value);if(d.discAmt){const gr=lines.reduce((a,l)=>a+l.gross,0);const rt=inc&&gr?lines.reduce((a,l)=>{const src=l.kind==='combo'?byId('combos',l.pid):byId('products',l.pid);return a+l.gross*taxRate(src&&src.tax,d.type||'محلي')/100},0)/gr:0;disc=Math.min(sub,r2(+d.discAmt/(1+rt)))}
  const ratio=sub?(sub-disc)/sub:0;
  lines.forEach(l=>{const src=l.kind==='combo'?byId('combos',l.pid):byId('products',l.pid);const rate=taxRate(src&&src.tax,d.type||'محلي');l.tax=r2(l.gross*ratio*rate/100);tax+=l.tax});
- const z=d.zone?byId('zones',d.zone):null;const fee=z?+z.fee:0;
- return{lines,sub:r2(sub),disc:r2(disc),tax:r2(tax),fee:r2(fee),total:r2(sub-disc+tax+fee)}}
+ const z=d.zone?byId('zones',d.zone):null;const fee=z?+z.fee:0;const ot=d.type||'محلي';let chg=0;const chl=[];
+ if(!d.noCharges)for(const c of (S.charges||[])){if(c.deleted||c.active===false||!c.auto)continue;if((c.on||[]).length&&!c.on.includes(ot))continue;if((c.branches||[]).length&&!c.branches.includes(d.branch))continue;const a=r2(c.type==='percent'?(sub-disc)*(+c.value||0)/100:+c.value||0);if(a){chg+=a;chl.push({name:c.name,amount:a})}}
+ return{lines,sub:r2(sub),disc:r2(disc),tax:r2(tax),fee:r2(fee),chg:r2(chg),charges:chl,total:r2(sub-disc+tax+fee+chg)}}
 function placeOrder(d){const p=priceOrder(d);if(!p.lines.length)throw new Error('الطلب فارغ');const ref=nextRef('OR');const date=d.date||localStamp();let cost=0;
  const otype=d.type||(d.zone?'توصيل':'محلي');for(const l of p.lines){const acc=lineUsage(l,otype);const pr=l.kind==='product'?byId('products',l.pid):null;l.cost=pr&&pr.costMethod==='fixed'?r2((+pr.fcost||0)*l.qty):usageCost(acc);cost+=l.cost;for(const k in acc)move(d.branch,k,-acc[k],'sale',ref,date)}
  const pay=(d.pay&&d.pay.length)?d.pay.map(x=>({...x,amount:+x.amount||p.total})):[{method:'نقدي',amount:p.total}];
  const day=date.slice(0,10);const numb=S.orders.filter(x=>x.branch===d.branch&&x.date.slice(0,10)===day).length+1;
  const o={id:uid(),ref,num:numb,table:d.table||'',notes:d.notes||'',tendered:+d.tendered||0,change:+d.change||0,kds:d.kitchen===false?null:{st:'جديد',t0:Date.now()},type:otype,guests:+d.guests||1,createdBy:d.createdBy||ME,closedBy:d.createdBy||ME,branch:d.branch,customer:d.customer||'',source:d.source||'كاشير',zone:d.zone||'',promo:d.promo||'',date,status:'تم',...p,cost:r2(cost),pay,refund:0};
  S.orders.push(o);issueInvoice(o);
- if(o.customer){const c=byId('customers',o.customer);if(c){const paid=pay.filter(x=>x.method!=='آجل').reduce((a,x)=>a+ +x.amount,0);c.balance=r2((+c.balance||0)-(o.total-paid))}}
+ if(o.customer){const c=byId('customers',o.customer);if(c){const paid=pay.filter(x=>!(typeof isCredit==='function'?isCredit(x.method):x.method==='آجل')).reduce((a,x)=>a+ +x.amount,0);c.balance=r2((+c.balance||0)-(o.total-paid))}}
  return o}
 function returnOrder(id,restock,reason){const o=byId('orders',id);if(!o||o.status!=='تم')throw new Error('لا يمكن إرجاع هذا الطلب');o.status='مرتجع';o.refund=o.total;o.reason=reason||'';o.returned=localStamp();o.returnedBy=ME;o.wasted=!restock;issueInvoice(o,true);if(o.kds&&o.kds.st!=='تم التسليم')o.kds.st='تم التسليم';
  if(restock)for(const m of S.moves.filter(m=>m.ref===o.ref&&m.type==='sale'))move(m.branch,m.item,-m.qty,'return',o.ref);return o}

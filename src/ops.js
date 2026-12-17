@@ -8,7 +8,7 @@ function ensureOwner(){let r=S.roles.find(x=>x.owner),ch=false;if(!r){r={id:uid(
  if(!u){u={id:uid(),name:'المالك',email:em,pin:'',role:r.id,branches:[],active:true,owner:true,created:localStamp()};S.users.unshift(u);ch=true}
  if(em&&u.email!==em){u.email=em;ch=true}if(u.role!==r.id||u.active===false||(u.branches||[]).length){u.role=r.id;u.active=true;u.branches=[];ch=true}
  if(ch&&S.branches.length)persist('users','roles');return u}
-function curUser(){const id=localStorage.getItem(ULS);const act=S.users.filter(u=>u.active!==false);return act.find(u=>u.id===id)||act.find(u=>u.owner)||null}
+function curUser(){const id=localStorage.getItem(ULS);const act=S.users.filter(u=>u.active!==false&&!u.deleted);return act.find(u=>u.id===id)||act.find(u=>u.owner)||null}
 function roleOf(u){return u?byId('roles',u.role):null}
 function can(p){const u=curUser();if(!u||u.owner)return true;const r=roleOf(u);return !!r&&(r.all||(r.perms||[]).includes(p))}
 const ALWAYS=['settings'];
@@ -32,31 +32,35 @@ Object.assign(CRUD,{
 });
 // ---------- QR & receipt ----------
 function qrSvg(text,cell=3){try{const q=qrcode(0,'M');q.addData(text);q.make();return q.createSvgTag({cellSize:cell,margin:2})}catch(e){return '<span class="muted">تعذّر إنشاء الرمز</span>'}}
-function receiptHtml(o,inv){const co=S.meta.co||{};const b=byId('branches',o.branch)||{};const credit=inv&&inv.kind==='إشعار دائن';
- return `<div class="rc"><h2>${esc(co.name||'لوتكس كونسول')}</h2><p>${esc(b.name||'')}${co.address?' · '+esc(co.address):''}</p><p>الرقم الضريبي: ${esc(co.vat||'—')}${co.cr?' · س.ت: '+esc(co.cr):''}</p>
- <h3>${credit?'إشعار دائن':'فاتورة ضريبية مبسطة'}</h3><p>رقم الفاتورة: <b>${esc(inv?inv.num:'—')}</b>${credit?'<br>الفاتورة الأصلية: '+esc(inv.ref0||''):''}<br>الطلب: ${esc(o.ref)} · رقم ${esc(o.num||'')} · ${esc(o.type||'')}${o.table?' · طاولة '+esc(o.table):''}<br>التاريخ: ${esc(inv?inv.date:o.date)}<br>الكاشير: ${esc(o.createdBy||'')}</p>
- <table><thead><tr><th>الصنف</th><th>الكمية</th><th>الإجمالي</th></tr></thead><tbody>${o.lines.map(l=>`<tr><td>${esc(l.name)}${(l.mods||[]).map(m=>'<br><small>+ '+esc(m.name)+'</small>').join('')}</td><td>${l.qty}</td><td>${money(l.gross)}</td></tr>`).join('')}</tbody></table>
- <div class="sum"><span>المجموع</span><b>${money(o.sub)}</b>${o.disc?`<span>الخصم</span><b>-${money(o.disc)}</b>`:''}${o.fee?`<span>رسوم التوصيل</span><b>${money(o.fee)}</b>`:''}<span>الإجمالي بدون ضريبة</span><b>${money(o.total-o.tax)}</b><span>ضريبة القيمة المضافة</span><b>${money(o.tax)}</b><span class="big">الإجمالي شامل الضريبة</span><b class="big">${money(credit?inv.total:o.total)}</b>
+function receiptHtml(o,inv){const co=S.meta.co||{};const C=cfg('inv');const b=byId('branches',o.branch)||{};const credit=inv&&inv.kind==='إشعار دائن';
+ return `<div class="rc">${C.logo?`<img class="rlogo" src="${esc(C.logo)}" alt="">`:''}<h2>${esc(co.name||'لوتكس كونسول')}</h2>${C.head?`<p class="rpre">${esc(C.head)}</p>`:''}<p>${esc(b.name||'')}${co.address?' · '+esc(co.address):''}</p><p>الرقم الضريبي: ${esc(co.vat||'—')}${co.cr?' · س.ت: '+esc(co.cr):''}</p>
+ <h3>${credit?'إشعار دائن':esc(C.title||'فاتورة ضريبية مبسطة')}</h3><p>رقم الفاتورة: <b>${esc(inv?inv.num:'—')}</b>${credit?'<br>الفاتورة الأصلية: '+esc(inv.ref0||''):''}<br>${C.showCheck!==false?'الطلب: '+esc(o.ref)+' · ':''}${C.showNum!==false?'رقم '+esc(o.num||'')+' · ':''}${esc(o.type||'')}${o.table?' · طاولة '+esc(o.table):''}<br>التاريخ: ${esc(inv?inv.date:o.date)}${C.showCreator!==false?'<br>الكاشير: '+esc(o.createdBy||''):''}${C.showCloser?'<br>أغلق بواسطة: '+esc(o.closedBy||o.createdBy||''):''}${C.custPhone&&o.type==='استلام'&&o.customer?'<br>هاتف العميل: '+esc((byId('customers',o.customer)||{}).phone||''):''}</p>
+ <table><thead><tr><th>الصنف</th><th>الكمية</th><th>الإجمالي</th></tr></thead><tbody>${o.lines.map(l=>`<tr><td>${esc(l.name)}${(l.mods||[]).filter(m=>!(C.hideFree&&!(+m.price))).map(m=>'<br><small>+ '+esc(m.name)+'</small>').join('')}</td><td>${l.qty}</td><td>${money(l.gross)}</td></tr>`).join('')}</tbody></table>
+ <div class="sum">${C.showSub!==false?`<span>المجموع</span><b>${money(o.sub)}</b>`:''}${o.disc?`<span>الخصم</span><b>-${money(o.disc)}</b>`:''}${o.fee?`<span>رسوم التوصيل</span><b>${money(o.fee)}</b>`:''}${(o.charges||[]).map(c=>`<span>${esc(c.name)}</span><b>${money(c.amount)}</b>`).join('')}<span>الإجمالي بدون ضريبة</span><b>${money(o.total-o.tax)}</b><span>ضريبة القيمة المضافة</span><b>${money(o.tax)}</b><span class="big">الإجمالي شامل الضريبة</span><b class="big">${money(credit?inv.total:o.total)}</b>
  ${o.pay.map(p=>`<span>${esc(p.method)}</span><b>${money(p.amount)}</b>`).join('')}${o.tendered?`<span>المبلغ المستلم</span><b>${money(o.tendered)}</b><span>الباقي</span><b>${money(o.change)}</b>`:''}</div>
- ${inv?`<div class="rqr">${qrSvg(inv.qr,3)}</div>`:''}<p class="muted">شكرًا لزيارتكم</p></div>`}
+ ${inv?`<div class="rqr">${qrSvg(inv.qr,3)}</div>`:''}<p class="muted">${esc(C.foot||'شكرًا لزيارتكم')}</p></div>`}
 function printHtml(html){let el=document.getElementById('rcpt');if(!el){el=document.createElement('div');el.id='rcpt';document.body.appendChild(el)}el.innerHTML=html;document.body.classList.add('printing');window.print();setTimeout(()=>document.body.classList.remove('printing'),500)}
 function printOrder(o,credit){const inv=S.invoices.find(i=>i.num===(credit?o.creditNote:o.invoice));printHtml(receiptHtml(o,inv))}
 
 // ---------- cashier screen ----------
-const PAYM=['نقدي','مدى','بطاقة ائتمان','آبل باي','تطبيق التوصيل','آجل'];
+const PAYM0=[['نقدي','نقد'],['مدى','بطاقة'],['بطاقة ائتمان','بطاقة'],['آبل باي','بطاقة'],['تطبيق التوصيل','أخرى'],['آجل','حساب آجل']];
+const pmOf=n=>(S.paymethods||[]).find(x=>x.name===n);
+const isCash=n=>{const m=pmOf(n);return m?m.type==='نقد':n==='نقدي'};
+const isCredit=n=>{const m=pmOf(n);return m?m.type==='حساب آجل':n==='آجل'};
+function payNames(b){const l=(S.paymethods||[]).filter(x=>!x.deleted&&x.active!==false);if(!l.length)return PAYM0.map(x=>x[0]);const br=byId('branches',b);const off=(br&&br.inactivePays)||[];return l.filter(x=>!off.includes(x.id)).sort((a,c)=>(a.sort??999)-(c.sort??999)).map(x=>x.name)}
 function posView(){const ub=userBranches();if(!cart.branch||!byId('branches',cart.branch)||(ub&&!ub.includes(cart.branch)))cart.branch=BR||(ub?ub[0]:(S.branches[0]||{}).id)||'';const cat=ui.posCat||'';const q=(ui.posQ||'').trim();
  const prods=S.products.filter(p=>p.active&&!p.deleted&&(!cat||p.cat===cat)&&(!q||p.name.includes(q)||(p.code||'').includes(q)||(p.barcode||'')===q));const cats=S.categories.filter(c=>!c.deleted&&S.products.some(p=>p.cat===c.id&&p.active&&!p.deleted));
- const d=cart.lines.length?priceOrder(cart):{lines:[],sub:0,disc:0,tax:0,fee:0,total:0};const held=S.held.filter(h=>!h.branch||h.branch===cart.branch);const type=cart.type||'محلي';
+ const d=cart.lines.length?priceOrder(cart):{lines:[],sub:0,disc:0,tax:0,fee:0,chg:0,total:0};const held=S.held.filter(h=>!h.branch||h.branch===cart.branch);const type=cart.type||'محلي';
  return `<div class="head"><h1>شاشة الكاشير</h1><div class="btns"><div class="seg">${OTYPES.map(t=>`<button data-act="ctype" data-v="${t}" class="${t===type?'on':''}">${t}</button>`).join('')}</div><button class="ghost" data-act="held">الطلبات المعلقة <small class="badge">${held.length}</small></button><button class="ghost" data-act="fs">${document.body.classList.contains('fs')?'إنهاء ملء الشاشة':'ملء الشاشة'}</button></div></div>
  <div class="pos"><div><div class="posbar"><input id="pos-q" data-act="posq" placeholder="ابحث بالاسم أو الكود أو امسح الباركود" value="${esc(ui.posQ||'')}" aria-label="بحث المنتجات"></div><div class="tabs">${[['','الكل'],...cats.map(c=>[c.id,c.name])].map(([v,l])=>`<button data-act="poscat" data-v="${v}" class="${v===cat?'on':''}">${esc(l)}</button>`).join('')}</div>
  <div class="tiles">${prods.map(p=>`<button class="tile" data-act="padd" data-id="${p.id}"><b>${esc(p.name)}</b><span>${p.priceMethod==='open'?'سعر مفتوح':money(p.price)}</span></button>`).join('')}${!q&&!cat?S.combos.filter(c=>c.active!==false&&!c.deleted).map(c=>`<button class="tile combo" data-act="cadd" data-id="${c.id}"><b>${esc(c.name)}</b><span>كومبو · ${money(c.price)}</span></button>`).join(''):''}</div></div>
  <div class="card cart"><div class="grid">${selHtml('c-branch',opts('branches')().filter(([id])=>!ub||ub.includes(id)),cart.branch,null).replace('<select','<select aria-label="الفرع"')}${selHtml('c-source',['كاشير','طلب هاتفي','هنقرستيشن','جاهز','مرسول'].map(x=>[x,x]),cart.source,null).replace('<select','<select aria-label="المصدر"')}
  ${type==='محلي'?`<input id="c-table" value="${esc(cart.table||'')}" placeholder="رقم الطاولة" aria-label="رقم الطاولة">`:''}<input id="c-guests" type="number" min="1" value="${esc(cart.guests||1)}" aria-label="عدد الزوار" title="عدد الزوار">
  ${selHtml('c-customer',opts('customers')().filter(([id])=>!byId('customers',id).black),cart.customer,'بدون عميل')}${type==='توصيل'?selHtml('c-zone',opts('zones')(),cart.zone,'منطقة التوصيل'):''}
- ${can('act.discount')?selHtml('c-promo',S.promos.filter(p=>p.active).map(p=>[p.id,p.name]),cart.promo,'بدون خصم'):''}</div>
+ ${can('act.discount')?selHtml('c-promo',S.promos.filter(p=>p.active!==false&&!p.deleted).map(p=>[p.id,p.name]),cart.promo,'بدون خصم'):''}</div>
  <ul class="cl">${d.lines.map((l,i)=>`<li><div><b>${esc(l.name)}</b>${(l.mods||[]).map(m=>`<small> + ${esc(m.name)}</small>`).join('')}<br><small>${money(l.unit)}</small></div><div class="qty"><button class="sm ghost" data-act="cq" data-i="${i}" data-d="-1" aria-label="إنقاص">−</button><span>${l.qty}</span><button class="sm ghost" data-act="cq" data-i="${i}" data-d="1" aria-label="زيادة">+</button></div><b>${money(l.gross)}</b></li>`).join('')||'<li class="empty">اختر منتجًا لإضافته</li>'}</ul>
  <input id="c-notes" value="${esc(cart.notes||'')}" placeholder="ملاحظات المطبخ" aria-label="ملاحظات المطبخ">
- <div class="sum"><span>المجموع الفرعي</span><b>${money(d.sub)}</b><span>الخصم</span><b>${money(d.disc)}</b><span>الضريبة</span><b>${money(d.tax)}</b>${d.fee?`<span>التوصيل</span><b>${money(d.fee)}</b>`:''}<span class="big">الإجمالي</span><b class="big">${money(d.total)}</b></div>
+ <div class="sum"><span>المجموع الفرعي</span><b>${money(d.sub)}</b><span>الخصم</span><b>${money(d.disc)}</b><span>الضريبة</span><b>${money(d.tax)}</b>${d.fee?`<span>التوصيل</span><b>${money(d.fee)}</b>`:''}${d.chg?`<span>الرسوم</span><b>${money(d.chg)}</b>`:''}<span class="big">الإجمالي</span><b class="big">${money(d.total)}</b></div>
  <div class="pbtns"><button class="ghost" data-act="hold"${d.lines.length?'':' disabled'}>تعليق</button><button class="ghost" data-act="cclear"${d.lines.length?'':' disabled'}>إلغاء</button><button class="wide" data-act="checkout"${d.lines.length?'':' disabled'}>الدفع · ${money(d.total)}</button></div></div></div>`}
 function addProduct(pid){const p=byId('products',pid);const mods=(p.mods||[]).map(m=>byId('modifiers',m)).filter(Boolean);
  if(!mods.length&&p.priceMethod!=='open'){cart.lines.push({kind:'product',pid,qty:1,mods:[]});render();return}
@@ -64,16 +68,16 @@ function addProduct(pid){const p=byId('products',pid);const mods=(p.mods||[]).ma
  $('#dlg').showModal();$('#modfrm').onsubmit=e=>{e.preventDefault();const sel=[...document.querySelectorAll('[name=mod]:checked')].map(x=>{const[a,b]=x.value.split(':');return{...mods[a].options[b]}});
   if(p.priceMethod==='open'){const v=+$('#open-price').value;if(!(v>=0))return;sel.unshift({name:'سعر مفتوح',price:v-(+p.price||0),item:'',qty:0})}cart.lines.push({kind:'product',pid,qty:1,mods:sel});$('#dlg').close();render()}}
 let pay=null;// {lines:[{method,amount}],method}
-function payDialog(){const d=priceOrder(cart);pay=pay||{lines:[],method:'نقدي'};const paid=r2(pay.lines.reduce((a,x)=>a+x.amount,0));const rem=r2(Math.max(0,d.total-paid));const change=r2(Math.max(0,paid-d.total));
- const quick=rem?[rem,...[10,50,100,200,500].filter(x=>x>rem)].slice(0,5):[];form=null;
- $('#dlg').innerHTML=`<div class="paydlg"><h2>الدفع · ${money(d.total)}</h2><div class="pm">${PAYM.map(m=>`<button class="${pay.method===m?'':'ghost'}" data-act="pmeth" data-v="${m}">${m}</button>`).join('')}</div>
- <label class="lbl">المبلغ<input id="pay-amt" type="number" step="any" inputmode="decimal" value="${rem||''}"></label><div class="quick">${pay.method==='نقدي'?quick.map(v=>`<button class="ghost sm" data-act="pquick" data-v="${v}">${money(v)}</button>`).join(''):''}</div><button class="ghost" data-act="padd2"${rem?'':' disabled'}>إضافة الدفعة</button>
+function payDialog(){const d=priceOrder(cart);pay=pay||{lines:[],method:payNames(cart.branch).find(isCash)||payNames(cart.branch)[0]};const paid=r2(pay.lines.reduce((a,x)=>a+x.amount,0));const rem=r2(Math.max(0,d.total-paid));const change=r2(Math.max(0,paid-d.total));
+ const pre=String(cfg('pos').presets||'').split(/[,،\s]+/).map(Number).filter(x=>x>0);const quick=rem?[rem,...(pre.length?pre:[10,50,100,200,500]).filter(x=>x>rem)].slice(0,6):[];form=null;
+ $('#dlg').innerHTML=`<div class="paydlg"><h2>الدفع · ${money(d.total)}</h2><div class="pm">${payNames(cart.branch).map(m=>`<button class="${pay.method===m?'':'ghost'}" data-act="pmeth" data-v="${m}">${m}</button>`).join('')}</div>
+ <label class="lbl">المبلغ<input id="pay-amt" type="number" step="any" inputmode="decimal" value="${rem||''}"></label><div class="quick">${isCash(pay.method)?quick.map(v=>`<button class="ghost sm" data-act="pquick" data-v="${v}">${money(v)}</button>`).join(''):''}</div><button class="ghost" data-act="padd2"${rem?'':' disabled'}>إضافة الدفعة</button>
  <table><tbody>${pay.lines.map((x,i)=>`<tr><td>${esc(x.method)}</td><td>${money(x.amount)}</td><td><button class="sm ghost" data-act="prm" data-i="${i}" aria-label="حذف">✕</button></td></tr>`).join('')||'<tr><td class="empty">لم تُضف دفعات بعد</td></tr>'}</tbody></table>
  <div class="sum"><span>المدفوع</span><b>${money(paid)}</b><span>المتبقي</span><b class="${rem?'warn':''}">${money(rem)}</b><span class="big">الباقي للعميل</span><b class="big">${money(change)}</b></div>
  <div class="btns"><button data-act="pdone"${rem&&!(pay.lines.length===0)?' disabled':''}>${pay.lines.length?'إتمام الطلب':'دفع المبلغ كاملًا وإتمام الطلب'}</button><button class="ghost" data-act="pclose">رجوع</button></div></div>`;if(!$('#dlg').open)$('#dlg').showModal();const a=$('#pay-amt');a&&a.focus()}
 function finishPay(){const d=priceOrder(cart);if(!pay.lines.length)pay.lines=[{method:pay.method,amount:d.total}];
- if(pay.lines.some(x=>x.method==='آجل')&&!cart.customer)throw new Error('الدفع الآجل يحتاج اختيار عميل');
- const paid=pay.lines.reduce((a,x)=>a+x.amount,0);const change=r2(Math.max(0,paid-d.total));const lines=pay.lines.map(x=>({...x}));if(change){const c=lines.find(x=>x.method==='نقدي');if(c)c.amount=r2(c.amount-change)}
+ if(pay.lines.some(x=>isCredit(x.method))&&!cart.customer)throw new Error('الدفع الآجل يحتاج اختيار عميل');
+ const paid=pay.lines.reduce((a,x)=>a+x.amount,0);const change=r2(Math.max(0,paid-d.total));const lines=pay.lines.map(x=>({...x}));if(change){const c=lines.find(x=>isCash(x.method));if(c)c.amount=r2(c.amount-change)}
  const o=placeOrder({...cart,pay:lines,tendered:change?paid:0,change,createdBy:ME});persist('orders','moves','customers','invoices','meta','held');
  cart.lines=[];cart.notes='';cart.table='';cart.promo='';pay=null;
  $('#dlg').innerHTML=`<div><h2>تم الطلب ${esc(o.ref)}</h2><p>رقم الطلب <b class="bignum">${esc(o.num)}</b></p><div class="sum"><span>الإجمالي</span><b>${money(o.total)}</b>${change?`<span class="big">الباقي للعميل</span><b class="big">${money(change)}</b>`:''}<span>الفاتورة</span><b>${esc(o.invoice||'')}</b></div><p class="muted">أُرسل الطلب إلى شاشة المطبخ وخُصمت المواد من المخزون.</p>
@@ -110,7 +114,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
  case 'checkout':e.stopImmediatePropagation();pay=null;payDialog();break;
  case 'pmeth':pay.method=b.dataset.v;payDialog();break;
  case 'pquick':$('#pay-amt').value=b.dataset.v;pay.lines.push({method:pay.method,amount:+b.dataset.v});payDialog();break;
- case 'padd2':{const v=+$('#pay-amt').value;if(!(v>0))throw new Error('أدخل مبلغًا');if(pay.method!=='نقدي'){const d=priceOrder(cart);const rem=d.total-pay.lines.reduce((x,y)=>x+y.amount,0);if(v>rem+0.001)throw new Error('المبلغ أكبر من المتبقي؛ الباقي يُعاد نقدًا فقط')}pay.lines.push({method:pay.method,amount:r2(v)});payDialog();break}
+ case 'padd2':{const v=+$('#pay-amt').value;if(!(v>0))throw new Error('أدخل مبلغًا');if(!isCash(pay.method)){const d=priceOrder(cart);const rem=d.total-pay.lines.reduce((x,y)=>x+y.amount,0);if(v>rem+0.001)throw new Error('المبلغ أكبر من المتبقي؛ الباقي يُعاد نقدًا فقط')}pay.lines.push({method:pay.method,amount:r2(v)});payDialog();break}
  case 'prm':pay.lines.splice(+b.dataset.i,1);payDialog();break;
  case 'pclose':$('#dlg').close();break;
  case 'pdone':finishPay();break;
