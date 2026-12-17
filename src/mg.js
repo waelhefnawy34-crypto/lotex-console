@@ -546,3 +546,61 @@ if(CRUD.orders){const i=CRUD.orders.cols.findIndex(c=>c[0]==='المصدر');if(
  P.doc=r=>({info:[['المورد',nameOf('suppliers',r.supplier)],['الفرع',brName(r.branch)],['رقم الفاتورة',r.invoice],['تاريخ الفاتورة',r.invdate],['تاريخ العمل',r.date],['عدد الاصناف',r.lines.length],['النوع',r.type],['مرجع طلب الشراء',r.po],['المنشئ',r.createdBy],['المرسل',r.sentBy],['تم الإنشاء في',r.created],['ملاحظات',r.notes]],
   extra:infoGrid([['المجموع الفرعي',money(poTotal(r))],['إجمالي الضريبة',money(+r.tax||0)],['التكلفة الإضافية',money(+r.extra||0)],['الإجمالي',money(tot(r))]]),
   head:['الاسم','كود التعريف','الكمية','تكلفة الوحدة','إجمالي التكلفة'],rows:r.lines.map(l=>[nameOf('items',l.item),iCode(l.item),num(l.qty)+' '+iUnit(l.item),money(l.cost),lineCost(l)]),foot:['المجموع الفرعي','','','',money(poTotal(r))]})}
+
+/* ===== مطابقة فيديو الشراء/التحويلات/الإنتاج ===== */
+// وحدة العرض: وحدة التخزين أو وحدة المكون
+ui.unitMode=ui.unitMode||'s';
+const uQ=(item,q)=>{const i=byId('items',item)||{};const f=+i.factor||1;return ui.unitMode==='i'?[r3(q*f),i.iunit||i.unit||'']:[r3(q),i.sunit||i.unit||'']};
+const qTxt=(item,q)=>{const[a,u]=uQ(item,q);return u+' '+num(a)};
+const unitSel=()=>`<select class="usel" data-act="unitmode"><option value="s"${ui.unitMode==='s'?' selected':''}>وحدة التخزين</option><option value="i"${ui.unitMode==='i'?' selected':''}>وحدة المكون</option></select>`;
+document.addEventListener('change',e=>{if(e.target.matches&&e.target.matches('.usel')){ui.unitMode=e.target.value;render()}});
+{const _dv=docView;docView=function(k,id){let h=_dv(k,id);if(k==='xfers'){const r=(CRUD.xfers.virtual()||[]).find(x=>x.id===id);if(r)h=h.replace('التحويل (','تحويل '+r.type+' (')}if(['purchasing','xfers','productions','transfers','purchases'].includes(k))h=h.replace(/(<h3 class="lth">مواد المخزون<\/h3><div class="btns">)/,'$1'+unitSel());return h}}
+
+// الشراء: ترتيب البيانات مثل فودكس + إرجاع الوحدات
+{const P=CRUD.purchasing;const tot=r=>r2(poTotal(r)+(+r.tax||0)+(+r.extra||0));
+ P.doc=r=>({info:[['المورد',nameOf('suppliers',r.supplier)],['الفرع',brName(r.branch)],['رقم الفاتورة',r.invoice],['تاريخ الفاتورة',r.invdate],['تاريخ العمل',r.date],['المنشئ',r.createdBy],['المرسل',r.sentBy],['وقت الإرسال',r.sent],['تم الإنشاء في',r.created],['عدد الاصناف',r.lines.length],...(r.po?[['مرجع طلب الشراء',r.po]]:[]),...(r.retOf?[['مرجع الشراء',r.retOf]]:[]),...(r.notes?[['ملاحظات',r.notes]]:[])],
+  extra:infoGrid([['المجموع الفرعي',money(poTotal(r))],['إجمالي الضريبة',money(+r.tax||0)],['التكلفة الإضافية',money(+r.extra||0)],['الإجمالي',money(tot(r))]]),
+  head:['الاسم','كود التعريف','الكمية','تكلفة الوحدة','إجمالي التكلفة'],rows:r.lines.map(l=>[nameOf('items',l.item),iCode(l.item),qTxt(l.item,+l.qty||0),money(l.cost),lineCost(l)])});
+ P.actions.push({l:'إرجاع الوحدات',show:r=>r.status==='مغلق'&&r.type!=='مرتجع للمورد',run:id=>{const r=byId('purchasing',id);
+  const n={id:uid(),supplier:r.supplier,branch:r.branch,type:'مرتجع للمورد',invoice:r.invoice,date:localDate(),notes:'',tax:0,extra:0,lines:r.lines.map(l=>({...l})),retOf:r.ref,created:localStamp(),createdBy:ME,updated:localStamp()};
+  P.init(n);S.purchasing.push(n);setTimeout(()=>{location.hash='doc/purchasing/'+n.id},0)},msg:'أُنشئ مرتجع للمورد كمسودة، عدّل الكميات ثم أرسله'});}
+
+// التحويلات: أعمدة وبيانات مثل فودكس
+{const X=CRUD.xfers;const T=r=>S.transfers.find(t=>t.ref===r.moveRef)||{};
+ X.cols=[['الرقم المرجعي',r=>r.ref],['المصدر',r=>nameOf('branches',r.from)],['الوجهة',r=>nameOf('branches',r.dest)],['مرجع طلب التحويل',r=>T(r).ref||'—'],['النوع',r=>'تحويل '+r.type],['الحالة',r=>r.status,stc],['تاريخ العمل',r=>String(r.date).slice(0,10)],['التاريخ المحدد للاستلام',r=>T(r).delivery||'—'],['تم الإنشاء',r=>r.created]];
+ X.doc=r=>{const t=T(r);const mv=S.moves.filter(m=>m.ref===r.moveRef&&m.type===r.moveType);const out=S.moves.filter(m=>m.ref===r.moveRef&&m.type==='transfer-out');
+  const sentQ=it=>-out.filter(m=>m.item===it).reduce((a,m)=>a+m.qty,0);const inn=r.moveType!=='transfer-out';
+  const info=[['المصدر',brName(r.from)],['الوجهة',brName(r.dest)],['تاريخ العمل',String(r.date).slice(0,10)],['المنشئ',r.createdBy],
+   ...(inn?[['المستلم',t.acceptedBy||t.rejectedBy||'—'],['وقت الاستلام',t.done||'—'],['مرجع التحويل الصادر','TRS-'+String(r.moveRef).split('-')[1]]]:[['المرسل',t.sentBy||'—'],['وقت الإرسال',t.sent||'—'],['مرجع طلب التحويل',t.ref||'—']]),
+   ['تم الإنشاء في',r.created],['إجمالي التكلفة',money(r.value)],['عدد الاصناف',r.n]];
+  return{info,head:inn?['الاسم','كود التعريف','الكمية','الكمية المرسلة','الفرق']:['الاسم','كود التعريف','الكمية','تكلفة الوحدة','إجمالي التكلفة'],
+   rows:mv.map(m=>{const q=Math.abs(m.qty);if(!inn)return[nameOf('items',m.item),iCode(m.item),qTxt(m.item,q),money(m.cost),money(q*m.cost)];const s=sentQ(m.item)||q;return[nameOf('items',m.item),iCode(m.item),qTxt(m.item,q),qTxt(m.item,s),qTxt(m.item,r3(q-s))]})}};
+ X.tabs=[['الكل',r=>1],['صادر',r=>r.type==='صادر'],['وارد',r=>r.type==='وارد'],['إرجاع طلب التحويل',r=>r.type==='إرجاع طلب التحويل']];}
+
+// الإنتاج: مستند بعدة مواد (مسودة → إرسال) ويولّد مستند استهلاك من الإنتاج PC-
+{const PR=CRUD.productions;const isP=r=>(r.type||'إنتاج')==='إنتاج';
+ const recOk=it=>(it.recipe||[]).length;
+ const itemsWithRec=()=>{const a=S.items.filter(i=>!i.deleted);return[...a.filter(recOk).map(i=>[i.id,i.name]),...a.filter(i=>!recOk(i)).map(i=>[i.id,i.name+' · بدون مكونات'])]};
+ delete PR.ro;delete PR.createFields;delete PR.create;
+ Object.assign(PR,{add:'إنتاج جديد',cf:['branch'],editable:r=>isP(r)&&r.status==='مسودة',delIf:r=>r.status==='مسودة',ref:null,
+  tabs:[['الكل',r=>1],['إنتاج',r=>isP(r)],['إستهلاك',r=>r.type==='استهلاك من الإنتاج'||r.type==='إستهلاك'],['هدر',r=>r.type==='هدر']],
+  cols:[['الرقم المرجعي',r=>r.ref||'مسودة'],['الفرع',r=>nameOf('branches',r.branch)],['النوع',r=>r.type||'إنتاج'],['الحالة',r=>r.status||'مغلق',stc],['تاريخ العمل',r=>String(r.date||'').slice(0,10)||'—'],['تم الإنشاء',r=>r.created||r.date]],
+  fields:[{k:'branch',l:'الفرع',t:'sel',o:opts('branches'),req:1,h:'مكان إنتاج مواد المخزون'},{k:'date',l:'تاريخ العمل',t:'date',def:()=>localDate()},{k:'notes',l:'ملاحظات'},
+   {k:'lines',l:'مواد المخزون',t:'lines',cols:[{k:'item',l:'المادة',t:'sel',o:itemsWithRec},{k:'qty',l:'الكمية',t:'num'}]}],
+  init:r=>{r.type='إنتاج';r.status='مسودة';r.lines=r.lines||[]},
+  actions:[{l:'إرسال',show:r=>isP(r)&&r.status==='مسودة',run:id=>sendProduction(id),msg:'تم الإنتاج وخُصمت المكونات من المخزون'}],
+  doc:r=>{const L=r.lines||(r.item?[{item:r.item,qty:r.qty}]:[]);const mv=S.moves.filter(m=>m.ref===(r.mref||r.ref));
+   const rows=r.type==='استهلاك من الإنتاج'?(r.lines||[]).map(l=>[nameOf('items',l.item),iCode(l.item),qTxt(l.item,l.qty),money(l.cost),money(l.qty*l.cost)])
+    :L.map(l=>{const m=mv.find(x=>x.item===l.item&&x.qty>0);const c=m?m.cost:(byId('items',l.item)||{}).cost||0;return[nameOf('items',l.item),iCode(l.item),qTxt(l.item,+l.qty||0),money(c),money((+l.qty||0)*c)]});
+   const info=[['الفرع',brName(r.branch)],['تاريخ العمل',String(r.date||'').slice(0,10)],['المنشئ',r.createdBy],['المرسل',r.sentBy||'—'],['وقت الإرسال',r.sent||'—'],['تم الإنشاء في',r.created||r.date],['إجمالي التكلفة',money(r.cost||0)],['عدد الاصناف',(r.type==='استهلاك من الإنتاج'?r.lines:L).length],...(r.pc?[['مستند الاستهلاك',r.pc]]:[]),...(r.prd?[['مستند الإنتاج',r.prd]]:[])];
+   return{title:'مواد المخزون',info,head:['الاسم','كود التعريف','الكمية','تكلفة الوحدة','إجمالي التكلفة'],rows}}});
+ const _mk=PR.doc;
+ window.sendProduction=function(id){const r=byId('productions',id);if(!r||r.status!=='مسودة')throw new Error('المستند مغلق');const L=(r.lines||[]).filter(l=>+l.qty>0);if(!L.length)throw new Error('أضف مواد وكميات للإنتاج');
+  for(const l of L){const it=byId('items',l.item);if(!recOk(it||{}))throw new Error('المادة «'+(it?it.name:'')+'» ليس لها مكونات. أضف المكونات من صفحة المادة أولاً')}
+  const ref=nextRef('PRD');const pcRef='PC-'+ref.split('-')[1];const use={};let total=0;
+  for(const l of L){const it=byId('items',l.item);const f=(+l.qty)/(it.yield||1);let cost=0;
+   for(const x of it.recipe){const xi=byId('items',x.item);const q=x.qty*f;const c=xi?xi.cost||0:0;cost+=c*q;move(r.branch,x.item,-q,'production-use',ref);const u=use[x.item]||(use[x.item]={item:x.item,qty:0,cost:c});u.qty=r3(u.qty+q)}
+   inbound(r.branch,l.item,+l.qty,cost/(+l.qty),'production',ref);total+=cost}
+  const now=localStamp();Object.assign(r,{ref,status:'مغلق',sent:now,sentBy:ME,cost:r2(total),date:r.date||localDate(),updated:now,pc:pcRef});
+  S.productions.push({id:uid(),ref:pcRef,type:'استهلاك من الإنتاج',status:'مغلق',branch:r.branch,date:r.date,created:now,createdBy:ME,sent:now,sentBy:ME,mref:ref,prd:ref,cost:r2(total),lines:Object.values(use)});return r};
+}
