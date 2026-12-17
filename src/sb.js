@@ -8,11 +8,11 @@ var SBX=window.LOTEX_SB?(()=>{const CFG='lotex.sb';let sb=null,user=null,saved={
   <form id="gcfg"><label>رابط المشروع<input id="g-url" dir="ltr" value="${esc(c.url||window.LOTEX_SB_URL||'')}" placeholder="https://xxxx.supabase.co"></label><label>المفتاح العام (Publishable key)<input id="g-key" dir="ltr" value="${esc(c.key||'')}" autocomplete="off"></label><p id="gerr" class="warn"></p><button type="submit" class="wide">متابعة</button></form>`);
   g.querySelector('#gcfg').onsubmit=e=>{e.preventDefault();const url=g.querySelector('#g-url').value.trim().replace(/\/+$/,''),key=g.querySelector('#g-key').value.trim();if(!/^https:\/\//.test(url)||key.length<20||/^sb_secret_/.test(key))return err('تأكد من الرابط والمفتاح');localStorage.setItem(CFG,JSON.stringify({url,key}));boot()}}
  function login(){const g=gate(`<h2>تسجيل الدخول</h2><form id="glog"><label>البريد الإلكتروني<input id="g-mail" type="email" dir="ltr" autocomplete="username"></label><label>كلمة المرور<input id="g-pass" type="password" dir="ltr" autocomplete="current-password"></label><p id="gerr" class="warn"></p>
-  <button type="submit" class="wide">دخول</button><button type="button" class="wide ghost" id="g-up">إنشاء حساب جديد</button><button type="button" class="sm ghost" id="g-cfg">تغيير إعدادات الربط</button></form>`);
+  <button type="submit" class="wide">دخول</button><button type="button" class="wide ghost" id="g-up">إنشاء حساب جديد</button>${localStorage.getItem('lotex.showcfg')==='1'?'<button type="button" class="sm ghost" id="g-cfg">تغيير إعدادات الربط</button>':''}</form>`);
   const go=async up=>{const email=g.querySelector('#g-mail').value.trim(),password=g.querySelector('#g-pass').value;if(!email||password.length<6)return err('أدخل البريد وكلمة مرور من 6 أحرف على الأقل');err('جارٍ التحقق…');
    const r=up?await sb.auth.signUp({email,password}):await sb.auth.signInWithPassword({email,password});
    if(r.error)return err(r.error.message);if(!r.data.session)return err('أرسلنا رابط تأكيد إلى بريدك. أكّده ثم سجّل الدخول.');user=r.data.user;start()};
-  g.querySelector('#glog').onsubmit=e=>{e.preventDefault();go(false)};g.querySelector('#g-up').onclick=()=>go(true);g.querySelector('#g-cfg').onclick=()=>{localStorage.removeItem(CFG);setup()}}
+  g.querySelector('#glog').onsubmit=e=>{e.preventDefault();go(false)};g.querySelector('#g-up').onclick=()=>go(true);const gc=g.querySelector('#g-cfg');if(gc)gc.onclick=()=>{localStorage.removeItem(CFG);setup()}}
  async function start(){hide();setSync('جارٍ التحميل من السحابة…');try{const N=blank();let from=0,n=0;saved={};
   for(;;){const {data,error}=await sb.from('lotex_records').select('coll,id,data').order('coll').order('id').range(from,from+999);if(error)throw error;
    for(const r of data){saved[r.coll+'/'+r.id]=JSON.stringify(r.data);n++;if(r.coll==='meta')N.meta=r.data;else if(N[r.coll])N[r.coll].push(r.data)}if(data.length<1000)break;from+=1000}
@@ -28,7 +28,7 @@ var SBX=window.LOTEX_SB?(()=>{const CFG='lotex.sb';let sb=null,user=null,saved={
   const m=String(e.message||e);if(!again&&/jwt|token|expired|auth|401|row-level/i.test(m)){try{const r=await sb.auth.refreshSession();if(r.data&&r.data.session){user=r.data.session.user;const ks=[...dirty];dirty.clear();return flush(ks,1)}}catch(x){}}
   fails++;setSync('تعذّر الحفظ · إعادة المحاولة');if(fails===1||fails%10===0)toast('تعذّر الحفظ في السحابة: '+m+' · التعديلات محفوظة على الجهاز وسيُعاد المحاولة تلقائياً',true);
   clearTimeout(retryT);retryT=setTimeout(()=>{const ks=[...dirty];dirty.clear();if(ks.length)flush(ks)},Math.min(60000,5000*fails))}}
- async function boot(){const c=cfg();if(!c.url||!c.key)return setup();if(!window.supabase){gate('<h2>تعذّر تحميل مكتبة الاتصال</h2><p>تأكد من اتصال الإنترنت ثم أعد فتح الصفحة.</p>');return}
+ async function boot(){const c=cfg();if(sessionStorage.getItem('lotex.forcesetup')){sessionStorage.removeItem('lotex.forcesetup');return setup()}if(!c.url||!c.key)return setup();if(!window.supabase){gate('<h2>تعذّر تحميل مكتبة الاتصال</h2><p>تأكد من اتصال الإنترنت ثم أعد فتح الصفحة.</p>');return}
   sb=window.supabase.createClient(c.url,c.key);const {data}=await sb.auth.getSession();if(data.session){user=data.session.user;start()}else login()}
  async function logout(){await sb.auth.signOut();user=null;S=blank();try{localStorage.removeItem(LS)}catch(e){}login()}
  return{boot,flush,logout,email:()=>user&&user.email}})():null;
