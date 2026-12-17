@@ -804,3 +804,18 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act=hedit]
  document.addEventListener('click',e=>{const b=e.target.closest('[data-act=sentq]');if(!b)return;e.preventDefault();e.stopPropagation();try{sentDlg(b.dataset.id)}catch(err){toast(String(err.message||err),true)}},true);
  const X=CRUD.xfers;const T=r=>S.transfers.find(t=>t.ref===r.moveRef)||{};const si=X.cols.findIndex(c=>c[0]==='الحالة');if(si>=0)X.cols[si]=['الحالة',r=>r.moveType==='transfer-out'&&T(r).status==='مرسل'?'معلق':'مغلق',stc];
  const _r=render;render=function(){try{mig()}catch(e){}return _r.apply(this,arguments)};}
+
+/* ===== التصنيفات: المنتجات والإضافات وخيارات الإضافات مع التفاصيل ===== */
+{const C=CRUD.categories;const PR=r=>S.products.filter(p=>p.cat===r.id&&!p.deleted);const MD=r=>[...new Set(PR(r).flatMap(p=>p.mods||[]))].map(m=>byId('modifiers',m)).filter(Boolean);
+ const OP=r=>MD(r).flatMap(m=>(m.options||[]).map(o=>({m,o})));const CB=r=>S.combos.filter(c=>c.cat===r.id&&!c.deleted);
+ const L=(r,w,n)=>`<a href="#" class="numlnk" data-act="catd" data-id="${r.id}" data-w="${w}">${n}</a>`;
+ C.cols=[['الاسم',r=>r.name],['الرقم المرجعي',r=>r.code||'—'],['المنتجات',r=>PR(r).length,null,r=>L(r,'p',PR(r).length)],['الإضافات',r=>MD(r).length,null,r=>L(r,'m',MD(r).length)],['خيارات الإضافات',r=>OP(r).length,null,r=>L(r,'o',OP(r).length)],['وجبات الكومبو',r=>CB(r).length,null,r=>L(r,'c',CB(r).length)],['تم الإنشاء',r=>r.created||'—']];
+ const T=(h,rows)=>`<div class="scroll"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${h.length}" class="empty">لا توجد بيانات</td></tr>`}</tbody></table></div>`;
+ const pl=p=>`<a class="glink" href="#product/${p.id}" data-cl="1">${esc(p.name)}</a>`;
+ document.addEventListener('click',e=>{const a=e.target.closest('a[data-cl]');if(a&&$('#dlg').open)$('#dlg').close();const b=e.target.closest('[data-act=catd]');if(!b)return;e.preventDefault();e.stopPropagation();
+  const r=byId('categories',b.dataset.id);if(!r)return;const w=b.dataset.w;let t,body;
+  if(w==='p'){t='المنتجات';body=T(['الاسم','كود التعريف','السعر','الإضافات','الحالة'],PR(r).map(p=>[pl(p),esc(p.code||''),p.priceMethod==='open'?'سعر مفتوح':money(p.price),esc((p.mods||[]).map(m=>nameOf('modifiers',m)).filter(Boolean).join('، ')||'—'),p.active?'نشط':'غير نشط']))}
+  else if(w==='m'){t='الإضافات';body=T(['الإضافة','عدد الخيارات','المنتجات المرتبطة في التصنيف'],MD(r).map(m=>[esc(m.name),(m.options||[]).length,PR(r).filter(p=>(p.mods||[]).includes(m.id)).map(pl).join('، ')]))}
+  else if(w==='o'){t='خيارات الإضافات';body=T(['الخيار','الإضافة','السعر','مادة مستهلكة','الكمية'],OP(r).map(({m,o})=>[esc(o.name),esc(m.name),money(+o.price||0),esc(nameOf('items',o.item)||'—'),o.qty?num(o.qty):'—']))}
+  else{t='وجبات الكومبو';body=T(['الاسم','كود التعريف','السعر'],CB(r).map(c=>[esc(c.name),esc(c.code||''),money(c.price)]))}
+  form=null;const D=$('#dlg');D.innerHTML=`<div><h2>${t}: ${esc(r.name)}</h2><div>${body}</div><div class="btns"><button type="button" class="ghost" data-act="close">إغلاق</button></div></div>`;dlgSize('lg');D.showModal()},true);}

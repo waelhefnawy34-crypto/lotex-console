@@ -222,6 +222,7 @@ aside{background:#f3f4f6!important}aside .brand{background:#f3f4f6}aside .gh:hov
 .qcl{max-height:60vh;overflow:auto;display:grid;gap:10px}.qcc{border:1px solid #e5e7eb;border-radius:10px;padding:10px 12px}.qcc h4{margin:0 0 8px;font-weight:700;color:#000}.req{color:#dc2626}.iuf{display:flex;gap:12px;align-items:center;margin:8px 0}.iuf a{color:#2563eb}
 .fi,.fi path{stroke:none!important}.fi path{fill:#000!important}
 .pdot{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:middle;box-shadow:inset -2px -2px 3px #0003,inset 1px 1px 2px #fff8;margin-inline-end:4px}.otc{display:inline-flex;gap:4px;flex-wrap:wrap}.otb{padding:2px 9px;font-size:12px;border:1px solid #d1d5db;background:#fff;color:#9ca3af;border-radius:6px;cursor:pointer;min-height:0}.otb.on{color:#000;border-color:#6b7280;font-weight:600}.glink{color:#000;text-decoration:none;font-weight:600}.glink:hover{text-decoration:underline}.tagrow{display:flex;gap:6px;flex-wrap:wrap;padding:12px}.link.danger{color:#dc2626}
+.numlnk{color:#2563eb;font-weight:700;text-decoration:none;padding:2px 8px;border-radius:6px}.numlnk:hover{background:#eff6ff;text-decoration:underline}
 </style><link rel="icon" href="data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22lgG%22%20x1%3D%220%22%20y1%3D%221%22%20x2%3D%221%22%20y2%3D%220%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%230a3d30%22/%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%231f7a4d%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23f3e58a%22/%3E%3C/linearGradient%3E%3ClinearGradient%20id%3D%22lgP%22%20x1%3D%220%22%20y1%3D%221%22%20x2%3D%220%22%20y2%3D%220%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23fffbe0%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23ffffff%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2216%22%20fill%3D%22url%28%23lgG%29%22/%3E%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%2260%22%20height%3D%2230%22%20rx%3D%2214%22%20fill%3D%22%23fff%22%20opacity%3D%22.12%22/%3E%3Cpath%20d%3D%22M32%2013c6%206%208%2013%200%2025-8-12-6-19%200-25z%22%20fill%3D%22url%28%23lgP%29%22/%3E%3Cpath%20d%3D%22M14%2026c8%200%2014%204%2018%2012-9%203-16%200-18-12z%22%20fill%3D%22%23fff%22%20opacity%3D%22.85%22/%3E%3Cpath%20d%3D%22M50%2026c-8%200-14%204-18%2012%209%203%2016%200%2018-12z%22%20fill%3D%22%23fff%22%20opacity%3D%22.85%22/%3E%3Cpath%20d%3D%22M15%2044c10%205%2024%205%2034%200%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223.5%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E"></head>
 <body>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
@@ -4322,6 +4323,21 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act=hedit]
  document.addEventListener('click',e=>{const b=e.target.closest('[data-act=sentq]');if(!b)return;e.preventDefault();e.stopPropagation();try{sentDlg(b.dataset.id)}catch(err){toast(String(err.message||err),true)}},true);
  const X=CRUD.xfers;const T=r=>S.transfers.find(t=>t.ref===r.moveRef)||{};const si=X.cols.findIndex(c=>c[0]==='الحالة');if(si>=0)X.cols[si]=['الحالة',r=>r.moveType==='transfer-out'&&T(r).status==='مرسل'?'معلق':'مغلق',stc];
  const _r=render;render=function(){try{mig()}catch(e){}return _r.apply(this,arguments)};}
+
+/* ===== التصنيفات: المنتجات والإضافات وخيارات الإضافات مع التفاصيل ===== */
+{const C=CRUD.categories;const PR=r=>S.products.filter(p=>p.cat===r.id&&!p.deleted);const MD=r=>[...new Set(PR(r).flatMap(p=>p.mods||[]))].map(m=>byId('modifiers',m)).filter(Boolean);
+ const OP=r=>MD(r).flatMap(m=>(m.options||[]).map(o=>({m,o})));const CB=r=>S.combos.filter(c=>c.cat===r.id&&!c.deleted);
+ const L=(r,w,n)=>`<a href="#" class="numlnk" data-act="catd" data-id="${r.id}" data-w="${w}">${n}</a>`;
+ C.cols=[['الاسم',r=>r.name],['الرقم المرجعي',r=>r.code||'—'],['المنتجات',r=>PR(r).length,null,r=>L(r,'p',PR(r).length)],['الإضافات',r=>MD(r).length,null,r=>L(r,'m',MD(r).length)],['خيارات الإضافات',r=>OP(r).length,null,r=>L(r,'o',OP(r).length)],['وجبات الكومبو',r=>CB(r).length,null,r=>L(r,'c',CB(r).length)],['تم الإنشاء',r=>r.created||'—']];
+ const T=(h,rows)=>`<div class="scroll"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${h.length}" class="empty">لا توجد بيانات</td></tr>`}</tbody></table></div>`;
+ const pl=p=>`<a class="glink" href="#product/${p.id}" data-cl="1">${esc(p.name)}</a>`;
+ document.addEventListener('click',e=>{const a=e.target.closest('a[data-cl]');if(a&&$('#dlg').open)$('#dlg').close();const b=e.target.closest('[data-act=catd]');if(!b)return;e.preventDefault();e.stopPropagation();
+  const r=byId('categories',b.dataset.id);if(!r)return;const w=b.dataset.w;let t,body;
+  if(w==='p'){t='المنتجات';body=T(['الاسم','كود التعريف','السعر','الإضافات','الحالة'],PR(r).map(p=>[pl(p),esc(p.code||''),p.priceMethod==='open'?'سعر مفتوح':money(p.price),esc((p.mods||[]).map(m=>nameOf('modifiers',m)).filter(Boolean).join('، ')||'—'),p.active?'نشط':'غير نشط']))}
+  else if(w==='m'){t='الإضافات';body=T(['الإضافة','عدد الخيارات','المنتجات المرتبطة في التصنيف'],MD(r).map(m=>[esc(m.name),(m.options||[]).length,PR(r).filter(p=>(p.mods||[]).includes(m.id)).map(pl).join('، ')]))}
+  else if(w==='o'){t='خيارات الإضافات';body=T(['الخيار','الإضافة','السعر','مادة مستهلكة','الكمية'],OP(r).map(({m,o})=>[esc(o.name),esc(m.name),money(+o.price||0),esc(nameOf('items',o.item)||'—'),o.qty?num(o.qty):'—']))}
+  else{t='وجبات الكومبو';body=T(['الاسم','كود التعريف','السعر'],CB(r).map(c=>[esc(c.name),esc(c.code||''),money(c.price)]))}
+  form=null;const D=$('#dlg');D.innerHTML=`<div><h2>${t}: ${esc(r.name)}</h2><div>${body}</div><div class="btns"><button type="button" class="ghost" data-act="close">إغلاق</button></div></div>`;dlgSize('lg');D.showModal()},true);}
 
 }
 </script>
