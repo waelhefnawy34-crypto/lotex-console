@@ -171,7 +171,7 @@ const _move=move;
 move=function(branch,item,qty,type,ref,date){if(!GUARD_OFF&&qty<0&&!['count','opening'].includes(type)){const sale=type==='sale';if(sale?cfg('pos').noOOS:cfg('stock').noNeg){const have=stock(item,branch);if(have+qty<-1e-9){const it=byId('items',item);
  throw new Error((sale?'لا يمكن بيع منتج غير متوفر في المخزون: ':'الكمية غير متوفرة في المخزون: ')+(it?it.name:'')+' · المتوفر '+num(have)+' '+((it&&it.unit)||''))}}}return _move(branch,item,qty,type,ref,date)};
 const txn=fn=>function(...a){if(GUARD_OFF||!(cfg('pos').noOOS||cfg('stock').noNeg))return fn.apply(this,a);const snap=JSON.stringify(S);try{return fn.apply(this,a)}catch(e){S=JSON.parse(snap);throw e}};
-sendTransfer=txn(sendTransfer);acceptTransfer=txn(acceptTransfer);produce=txn(produce);recordWaste=txn(recordWaste);closeQty=txn(closeQty);closePurchasing=txn(closePurchasing);
+sendTransfer=txn(sendTransfer);acceptTransfer=txn(acceptTransfer);produce=txn(produce);recordWaste=txn(recordWaste);closeWaste=txn(closeWaste);closeQty=txn(closeQty);closePurchasing=txn(closePurchasing);
 const _place=txn(placeOrder);
 placeOrder=function(d){if(!GUARD_OFF){const P=cfg('pos');if(P.reqCust&&!d.customer)throw new Error('يتوجب إدخال معلومات العميل قبل إغلاق الطلب');if(P.discCust&&(d.promo||d.discAmt)&&!d.customer)throw new Error('الخصومات تتطلب معلومات العميل');
  if(P.tableReq&&(d.type||'محلي')==='محلي'&&!d.table)throw new Error('اختيار الطاولة وعدد الزوار إلزامي للطلبات المحلية')}return _place(d)};
@@ -690,8 +690,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act=hedit]
 {const WR=['منتهي الصلاحية','تالف / فاسد','سقوط أو كسر','خطأ في التحضير','طلب ملغي بعد التحضير','إرجاع من العميل','سوء التخزين / انقطاع التبريد','زيادة إنتاج غير مباع','تذوق وتجربة','تلف أثناء النقل','أخرى'];
  const ensureWR=()=>{let ch=0;(S.reasons||[]).forEach(r=>{if(r.kind==='هدر'&&/نقود|صندوق|كاش|سحب|إيداع|دفع/.test(r.name||'')){r.kind='الصندوق';ch=1}});
   WR.forEach(n=>{if(!S.reasons.some(r=>r.kind==='هدر'&&!r.deleted&&r.name===n)){S.reasons.push({id:uid(),name:n,kind:'هدر'});ch=1}});if(ch)persist('reasons')};
- const f=CRUD.waste.createFields.find(x=>x.k==='reason');f.o=()=>{ensureWR();const a=S.reasons.filter(r=>r.kind==='هدر'&&!r.deleted).map(r=>r.name);return[...new Set([...WR,...a])].map(n=>[n,n])};f.req=1;
- const _r=render;render=function(){if(S.reasons)try{ensureWR()}catch(e){}return _r.apply(this,arguments)};}
+ const f=CRUD.waste.fields.find(x=>x.k==='reason');f.o=()=>{ensureWR();const a=S.reasons.filter(r=>r.kind==='هدر'&&!r.deleted).map(r=>r.name);return[...new Set([...WR,...a])].map(n=>[n,n])};f.req=1;
+ const migW=()=>{let ch=0;(S.waste||[]).forEach(w=>{if(w.lines)return;const q=+w.qty||0;w.lines=[{item:w.item,qty:q,cost:q?r2((w.value||0)/q):0}];w.status='مغلق';w.created=w.created||w.date;w.sentBy=w.sentBy||w.createdBy;delete w.item;delete w.qty;delete w.value;ch=1});if(ch)persist('waste')};
+ const _r=render;render=function(){if(S.reasons)try{ensureWR()}catch(e){}if(S.waste)try{migW()}catch(e){}return _r.apply(this,arguments)};}
 
 /* ===== صفحة المنتج مثل فودكس (فيديو المنتجات) ===== */
 {const OT=()=>OTYPES.slice();const table=(h,rows)=>`<div class="scroll"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c??''}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${h.length}" class="empty">لا توجد بيانات</td></tr>`}</tbody></table></div>`;
@@ -974,3 +975,7 @@ if(!KEYS.includes('shifts'))KEYS.push('shifts');
  // قائمة الحساب: روابط البيانات
  const _r=render;render=function(){ensure();return _r.apply(this,arguments)};
 }
+
+/* ===== نموذج الهدر: حفظ كمسودة ===== */
+{const _dv=docView;docView=function(k,id){let h=_dv(k,id);if(k==='waste'){const r=byId('waste',id);if(r&&r.status==='مسودة')h=h.replace(/(<button[^>]*data-act="run" data-k="waste"[^>]*>)/,'<button class="ghost" data-act="wdraft">حفظ كمسودة</button>$1')}return h};
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-act=wdraft]');if(!b)return;e.preventDefault();e.stopPropagation();persist('waste');toast('حُفظ نموذج الهدر كمسودة');location.hash='waste'},true);}
