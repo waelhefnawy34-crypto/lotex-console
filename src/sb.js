@@ -18,13 +18,16 @@ var SBX=window.LOTEX_SB?(()=>{const CFG='lotex.sb';let sb=null,user=null,saved={
    for(const r of data){saved[r.coll+'/'+r.id]=JSON.stringify(r.data);n++;if(r.coll==='meta')N.meta=r.data;else if(N[r.coll])N[r.coll].push(r.data)}if(data.length<1000)break;from+=1000}
   if(n){for(const k of KEYS)N[k].sort((a,b)=>(a._o||0)-(b._o||0));S=N;saveLocal();setSync('متصل · محفوظ')}else{setSync('متصل');if(S.branches.length)persist(...KEYS,'meta')}
   render()}catch(e){console.error(e);setSync('تعذّر الاتصال');toast('تعذّر التحميل: '+(e.message||e),true)}}
- async function flush(keys){if(!user)return;setSync('جارٍ الحفظ…');try{for(const k of keys){const rows=k==='meta'?[{id:'meta',...S.meta}]:S[k].map((r,i)=>(r._o=i,r));
+ let fails=0,retryT=null;async function flush(keys,again){if(!user)return;setSync('جارٍ الحفظ…');try{for(const k of keys){const rows=k==='meta'?[{id:'meta',...S.meta}]:S[k].map((r,i)=>(r._o=i,r));
   const up=[];const ids=new Set();for(const r of rows){const key=k+'/'+r.id;ids.add(key);const js=JSON.stringify(r);if(saved[key]!==js)up.push({owner:user.id,coll:k,id:r.id,data:r,updated_at:new Date().toISOString()})}
-  for(let i=0;i<up.length;i+=500){const {error}=await sb.from('lotex_records').upsert(up.slice(i,i+500),{onConflict:'owner,coll,id'});if(error)throw error}
+  for(let i=0;i<up.length;i+=200){const {error}=await sb.from('lotex_records').upsert(up.slice(i,i+200),{onConflict:'owner,coll,id'});if(error)throw error}
   up.forEach(r=>saved[k+'/'+r.id]=JSON.stringify(r.data));
   const gone=Object.keys(saved).filter(x=>x.startsWith(k+'/')&&!ids.has(x)).map(x=>x.slice(k.length+1));
   for(let i=0;i<gone.length;i+=200){const part=gone.slice(i,i+200);const {error}=await sb.from('lotex_records').delete().eq('coll',k).in('id',part);if(error)throw error;part.forEach(id=>delete saved[k+'/'+id])}}
-  setSync('متصل · محفوظ')}catch(e){console.error(e);setSync('تعذّر الحفظ');toast('تعذّر الحفظ في السحابة: '+(e.message||e),true);keys.forEach(k=>dirty.add(k))}}
+  fails=0;setSync('متصل · محفوظ')}catch(e){console.error(e);keys.forEach(k=>dirty.add(k));
+  const m=String(e.message||e);if(!again&&/jwt|token|expired|auth|401|row-level/i.test(m)){try{const r=await sb.auth.refreshSession();if(r.data&&r.data.session){user=r.data.session.user;const ks=[...dirty];dirty.clear();return flush(ks,1)}}catch(x){}}
+  fails++;setSync('تعذّر الحفظ · إعادة المحاولة');if(fails===1||fails%10===0)toast('تعذّر الحفظ في السحابة: '+m+' · التعديلات محفوظة على الجهاز وسيُعاد المحاولة تلقائياً',true);
+  clearTimeout(retryT);retryT=setTimeout(()=>{const ks=[...dirty];dirty.clear();if(ks.length)flush(ks)},Math.min(60000,5000*fails))}}
  async function boot(){const c=cfg();if(!c.url||!c.key)return setup();if(!window.supabase){gate('<h2>تعذّر تحميل مكتبة الاتصال</h2><p>تأكد من اتصال الإنترنت ثم أعد فتح الصفحة.</p>');return}
   sb=window.supabase.createClient(c.url,c.key);const {data}=await sb.auth.getSession();if(data.session){user=data.session.user;start()}else login()}
  async function logout(){await sb.auth.signOut();user=null;S=blank();try{localStorage.removeItem(LS)}catch(e){}login()}

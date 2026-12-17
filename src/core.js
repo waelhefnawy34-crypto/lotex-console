@@ -1,5 +1,5 @@
 // ===== Lotex core: data model and business rules (no DOM) =====
-const KEYS=['branches','taxes','categories','items','suppliers','products','modifiers','combos','customers','promos','zones','reasons','orders','purchases','transfers','counts','productions','waste','moves','purchasing','qadjust','cadjust','taxgroups','tags','sheets','users','roles','stations','invoices','held','spots','devices','paymethods','charges','apps'];
+const KEYS=['branches','taxes','categories','items','suppliers','products','modifiers','combos','customers','promos','zones','reasons','orders','purchases','transfers','counts','productions','waste','moves','purchasing','qadjust','cadjust','taxgroups','tags','sheets','users','roles','stations','invoices','held','spots','devices','paymethods','charges','apps','icats'];
 let ME='المدير';const OTYPES=['محلي','استلام','توصيل','سيارة'];
 let S=blank();
 function blank(){const o={};KEYS.forEach(k=>o[k]=[]);o.meta={seq:{}};return o}
@@ -71,11 +71,11 @@ function acceptTransfer(id){const t=byId('transfers',id);if(!t||t.status!=='مع
 function rejectTransfer(id){const t=byId('transfers',id);if(!t||t.status!=='معلق')throw new Error('التحويل ليس معلقًا');for(const l of t.lines)move(t.from,l.item,+l.qty,'transfer-back',t.ref);t.status='مرفوض';t.done=localStamp();t.updated=t.done;t.rejectedBy=ME;return t}
 function closeTransfer(id){const t=byId('transfers',id);if(!t||t.status!=='مقبول')throw new Error('يُغلق التحويل بعد قبوله');t.status='مغلق';t.closed=localStamp();return t}
 function completeTransfer(id){sendTransfer(id);acceptTransfer(id);return closeTransfer(id)}
-function newCount(branch,sheet){const sh=sheet?byId('sheets',sheet):null;const c={id:uid(),ref:nextRef('IC'),branch,sheet:sheet||'',status:'مسودة',date:localDate(),created:localStamp(),createdBy:ME,lines:S.items.filter(i=>!i.deleted&&(!sh||(sh.items||[]).includes(i.id))).map(i=>({item:i.id,expected:stock(i.id,branch),counted:stock(i.id,branch)}))};S.counts.push(c);return c}
+function newCount(branch,sheet){const sh=sheet?byId('sheets',sheet):null;const c={id:uid(),ref:nextRef('IC'),branch,sheet:sheet||'',status:'مسودة',date:localDate(),created:localStamp(),createdBy:ME,lines:S.items.filter(i=>!i.deleted&&(!sh||(sh.lines?sh.lines.map(l=>l.item):sh.items||[]).includes(i.id))).map(i=>({item:i.id,expected:stock(i.id,branch),counted:stock(i.id,branch)}))};S.counts.push(c);return c}
 function closeCount(id){const c=byId('counts',id);if(!c||c.status!=='مسودة')throw new Error('الجرد مغلق');let v=0;
  for(const l of c.lines){l.expected=stock(l.item,c.branch);const diff=r3(l.counted-l.expected);l.diff=diff;const it=byId('items',l.item);l.value=r2(diff*(it?it.cost:0));v+=l.value;move(c.branch,l.item,diff,'count',c.ref)}
  c.status='مغلق';c.variance=r2(v);c.closed=localStamp();c.updated=c.closed;c.sentBy=ME;return c}
-function produce(branch,item,qty){const it=byId('items',item);if(!it||!(it.recipe||[]).length)throw new Error('المادة ليس لها وصفة إنتاج');const ref=nextRef('PR');const f=qty/(it.yield||1);let cost=0;
+function produce(branch,item,qty){const it=byId('items',item);if(!it||!(it.recipe||[]).length)throw new Error('المادة «'+(it?it.name:'')+'» ليس لها مكونات. افتح صفحة المادة من مواد المخزون وأضف المكونات (وصفة الإنتاج) ثم أعد المحاولة');const ref=nextRef('PR');const f=qty/(it.yield||1);let cost=0;
  for(const l of it.recipe){const x=byId('items',l.item);cost+=(x?x.cost:0)*l.qty*f;move(branch,l.item,-l.qty*f,'production-use',ref)}
  inbound(branch,item,qty,qty?cost/qty:0,'production',ref);const p={id:uid(),ref,type:'إنتاج',status:'مغلق',branch,item,qty,cost:r2(cost),date:localStamp(),createdBy:ME};S.productions.push(p);return p}
 function recordWaste(branch,item,qty,reason){const it=byId('items',item);const ref=nextRef('WS');move(branch,item,-qty,'waste',ref);const w={id:uid(),ref,branch,item,qty,reason,value:r2(qty*(it?it.cost:0)),date:localStamp(),createdBy:ME};S.waste.push(w);return w}
