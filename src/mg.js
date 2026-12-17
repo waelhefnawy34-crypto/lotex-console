@@ -972,6 +972,8 @@ if(!KEYS.includes('shifts'))KEYS.push('shifts');
   return bar+h};
  document.addEventListener('click',e=>{const b=e.target.closest('[data-act=shopen],[data-act=shops],[data-act=shclose]');if(!b)return;e.preventDefault();e.stopPropagation();ensure();
   try{const a=b.dataset.act;if(a==='shopen')openDlg(b.dataset.b||cart.branch||BR);else{const sh=S.shifts.find(x=>x.id===b.dataset.id);if(!sh)return;a==='shops'?opsDlg(sh):closeDlg(sh)}}catch(err){toast(String(err.message||err),true)}},true);
+ window.addEventListener('click',e=>{const b=e.target.closest('[data-act=checkout],[data-act=pdone]');if(!b||!location.hash.startsWith('#pos')||!reqShift())return;ensure();const br=cart.branch||BR;if(myShift(br))return;
+  e.preventDefault();e.stopImmediatePropagation();if($('#dlg').open)$('#dlg').close();toast('افتح الوردية أولاً: أدخل النقدية الافتتاحية ثم أكمل الطلب',true);openDlg(br)},true);
  // ربط الطلب بالوردية + الإكرامية
  const _po=placeOrder;placeOrder=function(d){ensure();let sh=null;if(!GUARD_OFF&&!d.date&&!d.noCharges){sh=myShift(d.branch);if(!sh&&reqShift()&&location.hash.startsWith('#pos'))throw new Error('افتح الوردية أولاً من شريط الوردية أعلى شاشة الكاشير')}
   const tip=typeof pay!=='undefined'&&pay&&+pay.tip>0?r2(+pay.tip):0;const tm=tip?((pay.lines&&pay.lines[0]&&pay.lines[0].method)||pay.method):'';
@@ -1209,3 +1211,6 @@ if(!KEYS.includes('shifts'))KEYS.push('shifts');
   if(!k||!n||!matchMedia('(max-width:1180px)').matches){if(f)f.remove();return x}
   const t=(k.querySelector('.pxtot b')||{}).textContent||'';if(!f){f=document.createElement('button');f.id='pxfab';f.type='button';f.onclick=()=>document.querySelector('#main .pxk')?.scrollIntoView({behavior:'smooth',block:'start'});document.body.appendChild(f)}
   f.innerHTML=`<span class="c">${n}</span><span>عرض الطلب</span><b>${esc(t)}</b>`}catch(e){}return x}}
+
+/* ===== التنبيهات فوق النوافذ (مهم للجوال) + الكاشير بدون وردية ===== */
+{const _t=toast;toast=function(){const r=_t.apply(this,arguments);try{const e=$('#toast');if(e.showPopover){if(e.matches(':popover-open'))e.hidePopover();e.showPopover()}}catch(err){}return r}}
