@@ -26,12 +26,12 @@ function productCost(pid){const p=byId('products',pid);if(p&&p.costMethod==='fix
 function taxRate(id,otype){const t=byId('taxes',id);if(t)return (!otype||!(t.on||[]).length||t.on.includes(otype))?+t.rate||0:0;const g=byId('taxgroups',id);return g?(g.taxes||[]).reduce((a,x)=>a+taxRate(x,otype),0):0}
 function itemRecipeCost(it){let c=0;for(const l of it.recipe||[]){const x=byId('items',l.item);if(x)c+=x.cost*l.qty}return c/(it.yield||1)}
 function lineUsage(l,otype){const acc={};if(l.kind==='combo'){const c=byId('combos',l.pid);(c?c.products:[]).forEach(p=>productUsage(p,l.qty,acc,otype))}else productUsage(l.pid,l.qty,acc,otype);
- for(const o of l.mods||[])if(o.item)acc[o.item]=(acc[o.item]||0)+(o.qty||0)*l.qty;return acc}
+ for(const o of l.mods||[]){if(o.recipe)o.recipe.forEach(x=>acc[x.item]=(acc[x.item]||0)+(x.qty||0)*l.qty);else if(o.item)acc[o.item]=(acc[o.item]||0)+(o.qty||0)*l.qty}return acc}
 
 // ---- sales ----
 // draft: {branch,customer,source,zone,promo,date,lines:[{kind,pid,qty,mods:[{name,price,item,qty}]}],pay:[{method,amount}]}
-function priceOrder(d){let sub=0,tax=0;const lines=d.lines.map(l=>{const src=l.kind==='combo'?byId('combos',l.pid):byId('products',l.pid);const unit=(src?+src.price:0)+(l.mods||[]).reduce((a,o)=>a+(+o.price||0),0);const gross=r2(unit*l.qty);sub+=gross;return{...l,name:src?src.name:'?',unit:r2(unit),gross}});
- const pr=d.promo?byId('promos',d.promo):null;let disc=0;if(pr&&pr.active)disc=pr.type==='percent'?r2(sub*pr.value/100):Math.min(sub,+pr.value);
+function priceOrder(d){let sub=0,tax=0;const inc=S.meta.taxInclusive;const lines=d.lines.map(l=>{const src=l.kind==='combo'?byId('combos',l.pid):byId('products',l.pid);let unit=(l.price!=null?+l.price:src?+src.price:0)+(l.mods||[]).reduce((a,o)=>a+(+o.price||0),0);if(inc)unit=unit/(1+taxRate(src&&src.tax,d.type||'محلي')/100);const gross=r2(unit*l.qty);sub+=gross;return{...l,name:src?src.name:'?',unit:r2(unit),gross}});
+ const pr=d.promo?byId('promos',d.promo):null;let disc=0;if(pr&&pr.active)disc=pr.type==='percent'?r2(sub*pr.value/100):Math.min(sub,+pr.value);if(d.discAmt){const gr=lines.reduce((a,l)=>a+l.gross,0);const rt=inc&&gr?lines.reduce((a,l)=>{const src=l.kind==='combo'?byId('combos',l.pid):byId('products',l.pid);return a+l.gross*taxRate(src&&src.tax,d.type||'محلي')/100},0)/gr:0;disc=Math.min(sub,r2(+d.discAmt/(1+rt)))}
  const ratio=sub?(sub-disc)/sub:0;
  lines.forEach(l=>{const src=l.kind==='combo'?byId('combos',l.pid):byId('products',l.pid);const rate=taxRate(src&&src.tax,d.type||'محلي');l.tax=r2(l.gross*ratio*rate/100);tax+=l.tax});
  const z=d.zone?byId('zones',d.zone):null;const fee=z?+z.fee:0;
@@ -94,7 +94,8 @@ const utf8=s=>[...unescape(encodeURIComponent(String(s)))].map(c=>c.charCodeAt(0
 function zatcaTLV(seller,vat,iso,total,tax){const out=[];[seller,vat,iso,total,tax].forEach((v,i)=>{const d=utf8(v);out.push(i+1,d.length,...d)});return b64(out)}
 const PIH0='NWZlY2ViNjZmZmM4NmYzOGQ5NTI3ODZjNmQ2OTZjNzljMmRiYzIzOWRkNGU5MWI0NjcyOWQ3M2EyN2ZiNTdlOQ==';
 const uuid4=()=>'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)});
-function issueInvoice(o,credit){const co=S.meta.co||{};const prev=S.invoices[S.invoices.length-1];const icv=(prev?prev.icv:0)+1;const total=credit?o.refund:o.total;const tax=o.tax;
+let NOINV=false;
+function issueInvoice(o,credit){if(NOINV)return;const co=S.meta.co||{};const prev=S.invoices[S.invoices.length-1];const icv=(prev?prev.icv:0)+1;const total=credit?o.refund:o.total;const tax=o.tax;
  const iso=o.date.replace(' ','T')+':00';const inv={id:uid(),num:nextRef(credit?'CN':'INV'),icv,uuid:uuid4(),kind:credit?'إشعار دائن':'فاتورة ضريبية مبسطة',order:o.ref,branch:o.branch,source:o.source,date:credit?(o.returned||localStamp()):o.date,total:r2(total),tax:r2(tax),net:r2(total-tax),pih:prev?prev.hash:PIH0,status:co.vat?'جاهزة للربط':'ينقصها الرقم الضريبي'};
  if(credit)inv.ref0=o.invoice;inv.qr=zatcaTLV(co.name||'',co.vat||'',iso,inv.total.toFixed(2),inv.tax.toFixed(2));inv.hash=(sha256([inv.num,inv.uuid,inv.icv,inv.pih,inv.date,inv.total,inv.tax,co.vat||''].join('|')));
  S.invoices.push(inv);if(credit)o.creditNote=inv.num;else o.invoice=inv.num;return inv}
