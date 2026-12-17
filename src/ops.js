@@ -1,19 +1,26 @@
 // ===== Lotex ops: cashier screen, kitchen display, users/roles, e-invoices =====
 // ---------- users & permissions ----------
 const ULS='lotex.user';
-function curUser(){const id=localStorage.getItem(ULS);const act=S.users.filter(u=>u.active!==false);return act.find(u=>u.id===id)||act.find(u=>{const r=byId('roles',u.role);return r&&r.all})||act[0]||null}
+const acctEmail=()=>(SBX&&SBX.email&&SBX.email())||'';
+// the signed-in account is always the owner: full permissions, cannot be removed, demoted or limited
+function ensureOwner(){let r=S.roles.find(x=>x.owner),ch=false;if(!r){r={id:uid(),name:'المالك',all:true,owner:true,perms:[]};S.roles.unshift(r);ch=true}
+ if(!r.all){r.all=true;ch=true}let u=S.users.find(x=>x.owner);const em=acctEmail();
+ if(!u){u={id:uid(),name:'المالك',email:em,pin:'',role:r.id,branches:[],active:true,owner:true,created:localStamp()};S.users.unshift(u);ch=true}
+ if(em&&u.email!==em){u.email=em;ch=true}if(u.role!==r.id||u.active===false||(u.branches||[]).length){u.role=r.id;u.active=true;u.branches=[];ch=true}
+ if(ch&&S.branches.length)persist('users','roles');return u}
+function curUser(){const id=localStorage.getItem(ULS);const act=S.users.filter(u=>u.active!==false);return act.find(u=>u.id===id)||act.find(u=>u.owner)||null}
 function roleOf(u){return u?byId('roles',u.role):null}
-function can(p){const u=curUser();if(!u)return true;const r=roleOf(u);return !!r&&(r.all||(r.perms||[]).includes(p))}
+function can(p){const u=curUser();if(!u||u.owner)return true;const r=roleOf(u);return !!r&&(r.all||(r.perms||[]).includes(p))}
 const ALWAYS=['settings'];
 const canPage=k=>k==='dashboard'&&!curUser()?true:ALWAYS.includes(k)||can(k);
 function need(p){if(!can(p))throw new Error('لا تملك الصلاحية: '+((PERMS.find(x=>x[0]===p)||[])[1]||p))}
 function userBranches(){const u=curUser();return u&&(u.branches||[]).length?u.branches:null}
 const permOpts=()=>[...NAV.flatMap(([g,xs])=>xs.filter(x=>!ALWAYS.includes(x[0])).map(([k,l])=>[k,'صفحة: '+l])),...PERMS.map(([k,l])=>[k,'إجراء: '+l])];
 Object.assign(CRUD,{
- users:{title:'المستخدمون',one:'المستخدم',add:'إضافة مستخدم',tabs:[['الكل',r=>1],['نشط',r=>r.active!==false],['غير نشط',r=>r.active===false]],
-  cols:[['الاسم',r=>r.name],['البريد الإلكتروني',r=>r.email||'—'],['الدور',r=>nameOf('roles',r.role)],['الفروع',r=>(r.branches||[]).map(b=>nameOf('branches',b)).join('، ')||'كل الفروع'],['رمز الدخول',r=>r.pin?'••••':'بدون'],['الحالة',r=>r.active===false?'غير نشط':'نشط',r=>r.active===false?'tag':'tag ok']],
+ users:{title:'المستخدمون',one:'المستخدم',add:'إضافة مستخدم',editable:r=>!r.owner,delIf:r=>!r.owner,tabs:[['الكل',r=>1],['نشط',r=>r.active!==false],['غير نشط',r=>r.active===false]],
+  cols:[['الاسم',r=>r.name+(r.owner?' (المالك)':'')],['البريد الإلكتروني',r=>r.email||'—'],['الدور',r=>nameOf('roles',r.role)],['الفروع',r=>(r.branches||[]).map(b=>nameOf('branches',b)).join('، ')||'كل الفروع'],['رمز الدخول',r=>r.pin?'••••':'بدون'],['الحالة',r=>r.active===false?'غير نشط':'نشط',r=>r.active===false?'tag':'tag ok']],
   fields:[{k:'name',l:'الاسم',req:1},{k:'email',l:'البريد الإلكتروني'},{k:'pin',l:'رمز الدخول (PIN) من 4 أرقام'},{k:'role',l:'الدور',t:'sel',o:opts('roles'),req:1},{k:'active',l:'نشط',t:'chk',def:true},{k:'branches',l:'الفروع المسموحة (اتركها فارغة لكل الفروع)',t:'multi',o:opts('branches')}]},
- roles:{title:'الأدوار والصلاحيات',one:'الدور',add:'إنشاء دور',cols:[['الدور',r=>r.name],['الصلاحيات',r=>r.all?'كل الصلاحيات':(r.perms||[]).length+' صلاحية'],['المستخدمون',r=>S.users.filter(u=>u.role===r.id).length]],
+ roles:{title:'الأدوار والصلاحيات',one:'الدور',add:'إنشاء دور',editable:r=>!r.owner,delIf:r=>!r.owner&&!S.users.some(u=>u.role===r.id),cols:[['الدور',r=>r.name+(r.owner?' (حساب المالك)':'')],['الصلاحيات',r=>r.all?'كل الصلاحيات':(r.perms||[]).length+' صلاحية'],['المستخدمون',r=>S.users.filter(u=>u.role===r.id).length]],
   fields:[{k:'name',l:'اسم الدور',req:1},{k:'all',l:'كل الصلاحيات (مدير النظام)',t:'chk'},{k:'perms',l:'الصلاحيات',t:'multi',o:permOpts}]},
  stations:{title:'محطات المطبخ',one:'المحطة',add:'إنشاء محطة',cols:[['المحطة',r=>r.name],['التصنيفات',r=>(r.cats||[]).map(c=>nameOf('categories',c)).join('، ')]],
   fields:[{k:'name',l:'اسم المحطة',req:1},{k:'cats',l:'تصنيفات المنتجات التي تظهر فيها',t:'multi',o:opts('categories')}]},
@@ -116,6 +123,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
  case 'resume':{const h=byId('held',id);if(cart.lines.length)throw new Error('أكمل أو علّق الطلب الحالي أولًا');cart=h.cart;S.held=S.held.filter(x=>x.id!==id);persist('held');$('#dlg').close();render();break}
  case 'kds':kdsAdvance(id);persist('orders');render();break;
  case 'user':userDialog();break;
+ case 'ownerpin':{const u=curUser();if(!u||!u.owner)throw new Error('هذا الإعداد للمالك فقط');const v=$('#own-pin').value.trim(),n=$('#own-name').value.trim();if(v&&!/^\d{4,8}$/.test(v))throw new Error('رمز الدخول من 4 إلى 8 أرقام');u.pin=v;if(n)u.name=n;persist('users');toast('حُفظت بيانات حساب المالك');render();break}
  case 'saveco':{need('act.data');const v=k=>$('#co-'+k).value.trim();const vat=v('vat');if(vat&&!/^3\d{13}3$/.test(vat))throw new Error('الرقم الضريبي يجب أن يكون 15 رقمًا يبدأ وينتهي بـ 3');S.meta.co={name:v('name'),vat,cr:v('cr'),address:v('address')};persist('meta');toast('حُفظت بيانات الفوترة');render();break}
  }}catch(err){toast(err.message||String(err),true)}},true);
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='pos-q'){ui.posQ=t.value;ui.focus='pos-q';render()}else if(t.id==='c-notes'||t.id==='c-table'){cart[t.id.slice(2)]=t.value}});
