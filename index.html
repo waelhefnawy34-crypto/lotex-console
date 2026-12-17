@@ -4043,6 +4043,16 @@ CRUD.apps.fields.splice(3,0,{k:'color',l:'لون التطبيق',t:'custom',h:'�
 if(CRUD.orders){const i=CRUD.orders.cols.findIndex(c=>c[0]==='المصدر');if(i>=0)CRUD.orders.cols[i]=['المصدر',r=>r.source,null,r=>`<span class="appn">${appDot(r.source)}${esc(r.source||'')}</span>`]}
 {const _r=render;render=function(){let ch=0;for(const a of S.apps||[])if(!a.color&&APPC[a.name]){a.color=APPC[a.name];ch=1}if(ch)persist('apps');return _r()}}
 
+/* ===== الشراء: الضريبة والتكلفة الإضافية منفصلة (المواد بالتكلفة فقط) ===== */
+{const P=CRUD.purchasing;const fi=P.fields.findIndex(f=>f.k==='date');
+ P.fields.splice(fi,0,{k:'invdate',l:'تاريخ الفاتورة',t:'date',h:'تاريخ فاتورة المورد'});
+ P.fields.splice(P.fields.findIndex(f=>f.k==='lines'),0,{k:'tax',l:'إجمالي الضريبة',t:'num',def:0,h:'مبلغ ضريبة فاتورة المورد. يُضاف للإجمالي فقط ولا يدخل في تكلفة المواد'},{k:'extra',l:'التكلفة الإضافية',t:'num',def:0,h:'مصاريف إضافية على الفاتورة مثل النقل. تُضاف للإجمالي فقط ولا تدخل في تكلفة المواد'});
+ const tot=r=>r2(poTotal(r)+(+r.tax||0)+(+r.extra||0));
+ const i=P.cols.findIndex(c=>c[0]==='تاريخ العمل');P.cols.splice(i,0,['الإجمالي',r=>money(tot(r))]);
+ P.doc=r=>({info:[['المورد',nameOf('suppliers',r.supplier)],['الفرع',brName(r.branch)],['رقم الفاتورة',r.invoice],['تاريخ الفاتورة',r.invdate],['تاريخ العمل',r.date],['عدد الاصناف',r.lines.length],['النوع',r.type],['مرجع طلب الشراء',r.po],['المنشئ',r.createdBy],['المرسل',r.sentBy],['تم الإنشاء في',r.created],['ملاحظات',r.notes]],
+  extra:infoGrid([['المجموع الفرعي',money(poTotal(r))],['إجمالي الضريبة',money(+r.tax||0)],['التكلفة الإضافية',money(+r.extra||0)],['الإجمالي',money(tot(r))]]),
+  head:['الاسم','كود التعريف','الكمية','تكلفة الوحدة','إجمالي التكلفة'],rows:r.lines.map(l=>[nameOf('items',l.item),iCode(l.item),num(l.qty)+' '+iUnit(l.item),money(l.cost),lineCost(l)]),foot:['المجموع الفرعي','','','',money(poTotal(r))]})}
+
 }
 </script>
 </body></html>
