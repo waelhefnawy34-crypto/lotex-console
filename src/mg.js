@@ -810,7 +810,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act=hedit]
 /* ===== التصنيفات: المنتجات والإضافات وخيارات الإضافات مع التفاصيل ===== */
 {const C=CRUD.categories;const PR=r=>S.products.filter(p=>p.cat===r.id&&!p.deleted);const MD=r=>[...new Set(PR(r).flatMap(p=>p.mods||[]))].map(m=>byId('modifiers',m)).filter(Boolean);
  const OP=r=>MD(r).flatMap(m=>(m.options||[]).map(o=>({m,o})));const CB=r=>S.combos.filter(c=>c.cat===r.id&&!c.deleted);
- const L=(r,w,n)=>`<a href="#" class="numlnk" data-act="catd" data-id="${r.id}" data-w="${w}">${n}</a>`;
+ const L=(r,w,n)=>`<a href="#categories/${r.id}/${w}" class="numlnk">${n}</a>`;
  C.cols=[['الاسم',r=>r.name],['الرقم المرجعي',r=>r.code||'—'],['المنتجات',r=>PR(r).length,null,r=>L(r,'p',PR(r).length)],['الإضافات',r=>MD(r).length,null,r=>L(r,'m',MD(r).length)],['خيارات الإضافات',r=>OP(r).length,null,r=>L(r,'o',OP(r).length)],['وجبات الكومبو',r=>CB(r).length,null,r=>L(r,'c',CB(r).length)],['تم الإنشاء',r=>r.created||'—']];
  const T=(h,rows)=>`<div class="scroll"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${h.length}" class="empty">لا توجد بيانات</td></tr>`}</tbody></table></div>`;
  const pl=p=>`<a class="glink" href="#product/${p.id}" data-cl="1">${esc(p.name)}</a>`;
@@ -820,7 +820,26 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act=hedit]
   else if(w==='m'){t='الإضافات';body=T(['الإضافة','عدد الخيارات','المنتجات المرتبطة في التصنيف'],MD(r).map(m=>[esc(m.name),(m.options||[]).length,PR(r).filter(p=>(p.mods||[]).includes(m.id)).map(pl).join('، ')]))}
   else if(w==='o'){t='خيارات الإضافات';body=T(['الخيار','الإضافة','السعر','مادة مستهلكة','الكمية'],OP(r).map(({m,o})=>[esc(o.name),esc(m.name),money(+o.price||0),esc(nameOf('items',o.item)||'—'),o.qty?num(o.qty):'—']))}
   else{t='وجبات الكومبو';body=T(['الاسم','كود التعريف','السعر'],CB(r).map(c=>[esc(c.name),esc(c.code||''),money(c.price)]))}
-  form=null;const D=$('#dlg');D.innerHTML=`<div><h2>${t}: ${esc(r.name)}</h2><div>${body}</div><div class="btns"><button type="button" class="ghost" data-act="close">إغلاق</button></div></div>`;dlgSize('lg');D.showModal()},true);}
+  form=null;const D=$('#dlg');D.innerHTML=`<div><h2>${t}: ${esc(r.name)}</h2><div>${body}</div><div class="btns"><button type="button" class="ghost" data-act="close">إغلاق</button></div></div>`;dlgSize('lg');D.showModal()},true);
+ // صفحات كاملة: التصنيف ← المنتجات ← الإضافات ← خيارات الإضافات
+ document.addEventListener('click',e=>{const a=e.target.closest('a.numlnk[href^="#categories/"],.crumbs2 a');if(!a)return;e.preventDefault();e.stopPropagation();location.hash=a.getAttribute('href').slice(1)},true);
+ const NL=(h,n)=>`<a href="#${h}" class="numlnk">${n}</a>`;
+ const page=(crumbs,title,back,body,n)=>`<div class="crumbs2">${crumbs.map(([l,h])=>h?`<a href="#${h}">${esc(l)}</a>`:`<b>${esc(l)}</b>`).join('<span>›</span>')}</div>
+  <div class="dhead"><a class="btn ghost" href="#${back}">→ رجوع</a><h1>${title}</h1><span class="tag">${n}</span><div class="btns"><input class="cpq" placeholder="بحث..." oninput="this.closest('main').querySelectorAll('tbody tr').forEach(tr=>tr.style.display=tr.textContent.includes(this.value)?'':'none')"></div></div><div class="card list">${body}</div>`;
+ const _cv=VIEWS.categories;VIEWS.categories=function(){const p=HP();const r=p[1]&&byId('categories',p[1]);if(!r)return _cv?_cv.apply(this,arguments):crudView('categories');
+  const w=p[2]||'p',x=p[3];const base='categories/'+r.id;const cr=[['التصنيفات','categories'],[r.name,base+'/p']];
+  if(w==='p'){const ps=PR(r);return page([...cr,['المنتجات']],'منتجات التصنيف: '+esc(r.name),'categories',T(['الاسم','كود التعريف','السعر','الإضافات','خيارات الإضافات','الحالة'],ps.map(q=>{const ms=(q.mods||[]).map(id=>byId('modifiers',id)).filter(Boolean);
+    return[pl(q),esc(q.code||'—'),q.priceMethod==='open'?'سعر مفتوح':money(q.price),NL(base+'/m/'+q.id,ms.length),NL(base+'/o/p'+q.id,ms.reduce((a,mm)=>a+(mm.options||[]).length,0)),q.active?'نشط':'غير نشط']})),ps.length)}
+  if(w==='m'){const q=x&&byId('products',x);const ms=q?(q.mods||[]).map(id=>byId('modifiers',id)).filter(Boolean):MD(r);
+   const crumbs=q?[...cr,['المنتجات',base+'/p'],[q.name,'product/'+q.id],['الإضافات']]:[...cr,['الإضافات']];
+   return page(crumbs,q?'إضافات المنتج: '+esc(q.name):'إضافات التصنيف: '+esc(r.name),q?base+'/p':'categories',T(['الإضافة','الرقم المرجعي','عدد الخيارات','المنتجات المرتبطة في التصنيف'],ms.map(mm=>[NL(base+'/o/'+mm.id+(q?'/'+q.id:''),esc(mm.name)),esc(mm.code||'—'),NL(base+'/o/'+mm.id+(q?'/'+q.id:''),(mm.options||[]).length),PR(r).filter(pp=>(pp.mods||[]).includes(mm.id)).map(pl).join('، ')||'—'])),ms.length)}
+  if(w==='o'){let rows,crumbs,title,back;
+   if(x&&x[0]==='p'&&byId('products',x.slice(1))){const q=byId('products',x.slice(1));rows=(q.mods||[]).map(id=>byId('modifiers',id)).filter(Boolean).flatMap(mm=>(mm.options||[]).map(o=>({m:mm,o})));crumbs=[...cr,['المنتجات',base+'/p'],[q.name,'product/'+q.id],['خيارات الإضافات']];title='خيارات إضافات المنتج: '+esc(q.name);back=base+'/p'}
+   else if(x&&byId('modifiers',x)){const mm=byId('modifiers',x);const q=p[4]&&byId('products',p[4]);rows=(mm.options||[]).map(o=>({m:mm,o}));crumbs=q?[...cr,['المنتجات',base+'/p'],[q.name,'product/'+q.id],['الإضافات',base+'/m/'+q.id],[mm.name]]:[...cr,['الإضافات',base+'/m'],[mm.name]];title='خيارات الإضافة: '+esc(mm.name);back=q?base+'/m/'+q.id:base+'/m'}
+   else{rows=OP(r);crumbs=[...cr,['خيارات الإضافات']];title='خيارات إضافات التصنيف: '+esc(r.name);back='categories'}
+   return page(crumbs,title,back,T(['الخيار','الإضافة','السعر','مادة مستهلكة','الكمية'],rows.map(({m:mm,o})=>[esc(o.name),NL(base+'/o/'+mm.id,esc(mm.name)),money(+o.price||0),esc(nameOf('items',o.item)||'—'),o.qty?num(o.qty):'—'])),rows.length)}
+  const cb=CB(r);return page([...cr,['وجبات الكومبو']],'وجبات الكومبو: '+esc(r.name),'categories',T(['الاسم','كود التعريف','السعر'],cb.map(c=>[esc(c.name),esc(c.code||''),money(c.price)])),cb.length)};
+}
 
 /* ===== التقارير مثل فودكس: صفحات رئيسية بالبطاقات + صفحة تقرير بشريط أدوات ===== */
 {RTABS['r-inv'].push('التحويلات');RTABS['r-biz'].push('قائمة فواتير هيئة الزكاة');RTITLE['r-cost']='تقارير التحليلات';
