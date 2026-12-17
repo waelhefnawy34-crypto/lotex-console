@@ -1313,3 +1313,9 @@ if(!KEYS.includes('shifts'))KEYS.push('shifts');
    const html=`<div id="cloudnote" class="cnote${miss?' bad':''}">${miss?'<b>دخول الموظفين بالبريد غير مفعّل بعد:</b> شغّل ملف الإعداد في قاعدة البيانات مرة واحدة (Supabase ← SQL Editor). بعدها أي مستخدم له بريد إلكتروني ووصول للوحة التحكم يقدر يدخل بإيميله على نفس بيانات المطعم.':'<b>دخول الموظفين بالبريد:</b> أي مستخدم نشط له بريد إلكتروني و"الوصول للوحة التحكم" مفعّل يقدر يسجل دخول بإيميله ويشوف بيانات المطعم حسب صلاحيات دوره. أنشئ له حساب الدخول من Supabase ← Authentication ← Users ← Add user بنفس البريد.'}</div>`;
    if(h)h.insertAdjacentHTML('afterend',html);else m.insertAdjacentHTML('afterbegin',html)}}}catch(e){console.error(e)}return x}}
 Object.defineProperties(window.__lx,{persist:{value:(...k)=>persist(...k)},render:{value:()=>render()},ME:{get(){return ME}},SBX:{get(){return SBX}}});
+
+/* ===== تحديث تلقائي للنسخة (الموقع فقط) ===== */
+if(window.LOTEX_VER&&/^https?:/.test(location.protocol)){const chk=async()=>{if(document.hidden)return;try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/LOTEX_VER="(\d+)"/);
+  if(m&&m[1]>window.LOTEX_VER){const busy=document.querySelector('dialog[open]')||(typeof cart!=='undefined'&&cart.lines&&cart.lines.length);if(!busy){location.reload();return}
+   if(!document.getElementById('updbar')){document.body.insertAdjacentHTML('beforeend','<button id="updbar" type="button" onclick="location.reload()">يوجد تحديث جديد للبرنامج · اضغط للتحديث</button>')}}}catch(e){}};
+ setTimeout(chk,4000);setInterval(chk,5*60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()})}
