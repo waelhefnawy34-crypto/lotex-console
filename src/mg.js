@@ -979,3 +979,31 @@ if(!KEYS.includes('shifts'))KEYS.push('shifts');
 /* ===== نموذج الهدر: حفظ كمسودة ===== */
 {const _dv=docView;docView=function(k,id){let h=_dv(k,id);if(k==='waste'){const r=byId('waste',id);if(r&&r.status==='مسودة')h=h.replace(/(<button[^>]*data-act="run" data-k="waste"[^>]*>)/,'<button class="ghost" data-act="wdraft">حفظ كمسودة</button>$1')}return h};
  document.addEventListener('click',e=>{const b=e.target.closest('[data-act=wdraft]');if(!b)return;e.preventDefault();e.stopPropagation();persist('waste');toast('حُفظ نموذج الهدر كمسودة');location.hash='waste'},true);}
+
+/* ===== نموذج الهدر: هدر منتجات (يُخصم بمكوناتها) ===== */
+{const T=(h,rows,foot)=>`<div class="scroll"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c??''}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${h.length}" class="empty">لم تُضف منتجات</td></tr>`}</tbody>${foot?`<tfoot><tr>${foot.map(c=>`<td>${c??''}</td>`).join('')}</tr></tfoot>`:''}</table></div>`;
+ const pcost=pid=>{const u=productUsage(pid,1);return r2(Object.entries(u).reduce((a,[i,q])=>a+q*((byId('items',i)||{}).cost||0),0))};
+ const _cw=closeWaste;closeWaste=function(id){const w=byId('waste',id);if(w&&w.status==='مسودة'&&(w.plines||[]).length){const pl=w.plines.filter(l=>+l.qty>0);
+   for(const l of pl){const u=productUsage(l.product,+l.qty);if(!Object.keys(u).length)throw new Error('المنتج «'+nameOf('products',l.product)+'» ليس له مكونات (وصفة)، أضف وصفته أولاً');
+    for(const[i,q]of Object.entries(u))w.lines.push({item:i,qty:r3(q),prod:l.product})}
+   w.plines=pl}return _cw.apply(this,arguments)};
+ const _dv=docView;docView=function(k,id){let h=_dv(k,id);if(k!=='waste')return h;const r=byId('waste',id);if(!r)return h;const dr=r.status==='مسودة';const pl=r.plines||[];
+  if(!dr&&!pl.length)return h;
+  // تمييز المواد القادمة من منتج
+  if(!dr)h=h.replace(/<h3>مواد المخزون<\/h3>/,'<h3>مواد المخزون (شاملة مكونات المنتجات)</h3>');
+  const sec=`<div class="card dsec"><div class="lt"><h3>المنتجات</h3><div class="btns">${dr?`<button class="sm" data-act="wpadd" data-id="${r.id}">إضافة منتجات</button>`:''}</div></div>
+   ${T(['المنتج','الكمية','المكونات التي ستُخصم','تكلفة الوحدة','إجمالي التكلفة',...(dr?['']:[])],pl.map((l,i)=>{const u=productUsage(l.product,+l.qty||0);const c=pcost(l.product);
+     return[esc(nameOf('products',l.product)),dr?`<input type="number" step="any" min="0" class="wpq" data-id="${r.id}" data-i="${i}" value="${l.qty}" style="width:90px">`:num(l.qty),Object.entries(u).map(([it,q])=>esc(nameOf('items',it))+' × '+num(r3(q))).join('، ')||'<span class="muted">بدون مكونات</span>',money(c),money(r2(c*(+l.qty||0))),...(dr?[`<button class="sm ghost" data-act="wpdel" data-id="${r.id}" data-i="${i}">حذف</button>`]:[])]}),
+     pl.length?['الإجمالي',num(pl.reduce((a,l)=>a+(+l.qty||0),0)),'','',money(pl.reduce((a,l)=>a+pcost(l.product)*(+l.qty||0),0)),...(dr?['']:[])]:null)}</div>`;
+  const i=h.lastIndexOf('<div class="card');return i>0?h.slice(0,i)+sec+h.slice(i):h+sec};
+ const dlg=id=>{const r=byId('waste',id);form=null;const D=$('#dlg');const ps=S.products.filter(p=>!p.deleted);let q='';const sel=new Map();
+  const draw=()=>{const list=ps.filter(p=>!q||(p.name+' '+(p.sku||'')).toLowerCase().includes(q));$('#wp-list').innerHTML=list.map(p=>`<label class="chk wpr"><input type="checkbox" data-p="${p.id}"${sel.has(p.id)?' checked':''}> <span>${esc(p.name)}</span><span class="muted">${(p.recipe||[]).length?(p.recipe.length+' مكون'):'بدون مكونات'}</span><input type="number" step="any" min="0" data-q="${p.id}" value="${sel.get(p.id)||1}" style="width:80px"></label>`).join('')||'<div class="empty">لا توجد منتجات</div>'};
+  D.innerHTML=`<div><div class="dh"><h2>إضافة منتجات</h2></div><input id="wp-q" placeholder="ابحث باسم المنتج" autocomplete="off"><div id="wp-list" class="wplist"></div><div class="btns"><button id="wp-go">إضافة</button><button class="ghost" data-act="close">إغلاق</button></div></div>`;dlgSize('md');D.showModal();draw();
+  $('#wp-q').oninput=e=>{q=e.target.value.trim().toLowerCase();draw()};
+  $('#wp-list').onchange=e=>{const t=e.target;if(t.dataset.p){t.checked?sel.set(t.dataset.p,+($(`[data-q="${t.dataset.p}"]`).value)||1):sel.delete(t.dataset.p)}else if(t.dataset.q&&sel.has(t.dataset.q))sel.set(t.dataset.q,+t.value||1)};
+  $('#wp-go').onclick=()=>{if(!sel.size){toast('اختر منتجاً واحداً على الأقل',true);return}r.plines=r.plines||[];for(const[p,n]of sel){const ex=r.plines.find(l=>l.product===p);if(ex)ex.qty=r3((+ex.qty||0)+n);else r.plines.push({product:p,qty:n})}persist('waste');D.close();render();toast('أُضيفت المنتجات')}};
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-act=wpadd],[data-act=wpdel]');if(!b)return;e.preventDefault();e.stopPropagation();const r=byId('waste',b.dataset.id);if(!r||r.status!=='مسودة')return;
+  if(b.dataset.act==='wpadd')dlg(r.id);else{r.plines.splice(+b.dataset.i,1);persist('waste');render()}},true);
+ document.addEventListener('change',e=>{const t=e.target;if(!t.classList.contains('wpq'))return;const r=byId('waste',t.dataset.id);if(!r||r.status!=='مسودة')return;r.plines[+t.dataset.i].qty=+t.value||0;persist('waste');render()},true);
+ // عمود عدد الأصناف يشمل المنتجات
+ const C=CRUD.waste.cols.find(c=>c[0]==='عدد الأصناف');if(C){C[1]=r=>(r.lines||[]).filter(l=>!l.prod).length+(r.plines||[]).length}}

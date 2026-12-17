@@ -79,7 +79,7 @@ function produce(branch,item,qty){const it=byId('items',item);if(!it||!(it.recip
  for(const l of it.recipe){const x=byId('items',l.item);cost+=(x?x.cost:0)*l.qty*f;move(branch,l.item,-l.qty*f,'production-use',ref)}
  inbound(branch,item,qty,qty?cost/qty:0,'production',ref);const p={id:uid(),ref,type:'إنتاج',status:'مغلق',branch,item,qty,cost:r2(cost),date:localStamp(),createdBy:ME};S.productions.push(p);return p}
 function recordWaste(branch,item,qty,reason){const ref=nextRef('WS');const w={id:uid(),ref,branch,reason,status:'مسودة',date:'',created:localStamp(),createdBy:ME,lines:[{item,qty}]};S.waste.push(w);closeWaste(w.id);return w}
-function wasteVal(w){if(!w.lines)return w.value||0;return r2(w.lines.reduce((a,l)=>a+(+l.qty||0)*(l.cost!=null?l.cost:((byId('items',l.item)||{}).cost||0)),0))}
+function wasteVal(w){if(!w.lines)return w.value||0;const ic=i=>((byId('items',i)||{}).cost||0);let v=w.lines.reduce((a,l)=>a+(+l.qty||0)*(l.cost!=null?l.cost:ic(l.item)),0);if(w.status==='مسودة')(w.plines||[]).forEach(l=>{const u=productUsage(l.product,+l.qty||0);for(const i in u)v+=u[i]*ic(i)});return r2(v)}
 function wasteRows(){return S.waste.flatMap(w=>!w.lines?[w]:w.status!=='مغلق'?[]:w.lines.map(l=>({date:w.date,ref:w.ref,branch:w.branch,item:l.item,qty:l.qty,reason:w.reason,value:r2((+l.qty||0)*(l.cost||0))})))}
 function closeWaste(id){const w=byId('waste',id);if(!w||w.status!=='مسودة')throw new Error('المستند مغلق');const ls=(w.lines||[]).filter(l=>l.item&&+l.qty>0);if(!ls.length)throw new Error('أضف مواد وكميات أكبر من صفر');
  w.lines=ls;const d=localStamp();ls.forEach(l=>{const it=byId('items',l.item);l.cost=it?it.cost:0;move(w.branch,l.item,-(+l.qty),'waste',w.ref,d)});w.date=d;w.sentBy=ME;w.status='مغلق';return w}
