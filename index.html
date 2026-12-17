@@ -256,6 +256,8 @@ dialog::backdrop{background:rgba(15,23,42,.35);backdrop-filter:blur(2px)}
 .crumbs2{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:#6b7280;margin-bottom:10px}.crumbs2 a{color:#374151;text-decoration:none}.crumbs2 a:hover{color:var(--g);text-decoration:underline}.crumbs2 b{color:#111}.cpq{min-width:220px}.numlnk{font-weight:700;color:#2563eb;text-decoration:none;padding:2px 8px;border-radius:6px}.numlnk:hover{background:#eff6ff}
 .ogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}.ogrid div{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#fafbfa}.ogrid span{font-size:12px;color:#6b7280}.ogrid b{font-size:18px}
 .plinks{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.plinks a{padding:4px 10px;border:1px solid var(--line);border-radius:20px;font-size:13px;text-decoration:none}.plinks a:hover{border-color:var(--g)}
+.cogk{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;padding:16px}.cogs tr.cgc td{background:#fafbfa}.cogs tr.cgp td:first-child{padding-inline-start:44px}.cgt{background:none!important;color:#111!important;border:0;min-height:0;padding:0 4px;box-shadow:none!important;transition:transform .15s}.cgt.op{transform:rotate(90deg)}.fc{padding:2px 8px;border-radius:12px;background:#ecfdf3;color:#067647;font-weight:600}.fc.hi{background:#fef3f2;color:#b42318}.cgn{padding:10px 16px}@media(max-width:1100px){.cogk{grid-template-columns:repeat(3,1fr)}}
+.cogk .kpi b{font-size:20px;white-space:nowrap}.wubar{display:flex;gap:12px;align-items:flex-end;padding:16px}.wubar .lbl{min-width:360px}.wuh{padding:14px 16px 6px;margin:0}
 </style><link rel="icon" href="data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22lgG%22%20x1%3D%220%22%20y1%3D%221%22%20x2%3D%221%22%20y2%3D%220%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%230a3d30%22/%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%231f7a4d%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23f3e58a%22/%3E%3C/linearGradient%3E%3ClinearGradient%20id%3D%22lgP%22%20x1%3D%220%22%20y1%3D%221%22%20x2%3D%220%22%20y2%3D%220%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23fffbe0%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23ffffff%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2216%22%20fill%3D%22url%28%23lgG%29%22/%3E%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%2260%22%20height%3D%2230%22%20rx%3D%2214%22%20fill%3D%22%23fff%22%20opacity%3D%22.12%22/%3E%3Cpath%20d%3D%22M32%2013c6%206%208%2013%200%2025-8-12-6-19%200-25z%22%20fill%3D%22url%28%23lgP%29%22/%3E%3Cpath%20d%3D%22M14%2026c8%200%2014%204%2018%2012-9%203-16%200-18-12z%22%20fill%3D%22%23fff%22%20opacity%3D%22.85%22/%3E%3Cpath%20d%3D%22M50%2026c-8%200-14%204-18%2012%209%203%2016%200%2018-12z%22%20fill%3D%22%23fff%22%20opacity%3D%22.85%22/%3E%3Cpath%20d%3D%22M15%2044c10%205%2024%205%2034%200%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223.5%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E"></head>
 <body>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
@@ -4598,6 +4600,77 @@ if(!KEYS.includes('shifts'))KEYS.push('shifts');
  document.addEventListener('change',e=>{const t=e.target;if(!t.classList.contains('wpq'))return;const r=byId('waste',t.dataset.id);if(!r||r.status!=='مسودة')return;r.plines[+t.dataset.i].qty=+t.value||0;persist('waste');render()},true);
  // عمود عدد الأصناف يشمل المنتجات
  const C=CRUD.waste.cols.find(c=>c[0]==='عدد الأصناف');if(C){C[1]=r=>(r.lines||[]).filter(l=>!l.prod).length+(r.plines||[]).length}}
+
+/* ===== تقرير تكلفة البضاعة المباعة حسب التصنيف ===== */
+{RTABS['r-cost'].push('تكلفة البضاعة المباعة');const H=window.__HUBS['r-cost'];H.unshift(['تكلفة البضاعة المباعة حسب التصنيف','r-cost/7']);
+ const modCost=l=>(l.mods||[]).reduce((a,o)=>{if(o.recipe)return a+o.recipe.reduce((x,y)=>x+((byId('items',y.item)||{}).cost||0)*(+y.qty||0),0);return a+(o.item?((byId('items',o.item)||{}).cost||0)*(+o.qty||0):0)},0);
+ const pct=(a,b)=>b?(a/b*100).toFixed(1)+'%':'—';
+ const _rb=window.__rbody;window.__rbody=(k,ti,F,inR,br)=>{if(!(k==='r-cost'&&ti===7))return _rb?_rb(k,ti,F,inR,br):null;
+  const os=S.orders.filter(o=>o.status==='تم'&&inR(o.date)&&(!br||o.branch===br));const cats={};let N=0,C=0,A=0,Q=0;
+  for(const o of os){const ratio=o.sub?(o.sub-o.disc)/o.sub:0;for(const l of o.lines){const src=l.kind==='combo'?byId('combos',l.pid):byId('products',l.pid);const cid=src&&src.cat||'_';
+   const ck=cats[cid]||(cats[cid]={name:cid==='_'?'بدون تصنيف':nameOf('categories',cid)||'بدون تصنيف',q:0,n:0,c:0,a:0,ps:{}});
+   const unit=l.kind==='combo'?(l.cost&&l.qty?l.cost/l.qty:0):productCost(l.pid);const std=r2(unit*l.qty+modCost(l)*l.qty);const net=(l.gross||0)*ratio;
+   const pk=l.kind+':'+l.pid;const pr=ck.ps[pk]||(ck.ps[pk]={name:l.name,id:l.kind==='product'?l.pid:'',q:0,n:0,c:0,a:0,u:unit});
+   for(const x of [ck,pr]){x.q+=l.qty;x.n+=net;x.c+=std;x.a+=(l.cost||0)}N+=net;C+=std;A+=(l.cost||0);Q+=l.qty}}
+  const rows=Object.values(cats).sort((a,b)=>b.n-a.n);
+  const kp=`<div class="kpis cogk">${[['صافي المبيعات',money(N)],['تكلفة البضاعة المباعة',money(C)],['مجمل الربح',money(N-C)],['نسبة التكلفة',pct(C,N)],['هامش الربح',pct(N-C,N)],['الكمية المباعة',num(Q)]].map(([l,v])=>`<div class="kpi"><span>${l}</span><b>${v}</b></div>`).join('')}</div>`;
+  const tr=(x,cls,lbl,extra='')=>`<tr class="${cls}"${extra}><td>${lbl}</td><td>${num(r3(x.q))}</td><td>${money(x.n)}</td><td>${money(x.q?x.c/x.q:0)}</td><td><b>${money(x.c)}</b></td><td>${money(x.a)}</td><td>${money(x.n-x.c)}</td><td><span class="fc ${x.n&&x.c/x.n>.35?'hi':''}">${pct(x.c,x.n)}</span></td><td>${pct(x.n,N)}</td></tr>`;
+  const body=rows.map((c,i)=>tr(c,'cgc',`<button type="button" class="cgt" onclick="this.closest('tbody').querySelectorAll('.cg${i}').forEach(r=>r.hidden=!r.hidden);this.classList.toggle('op')">▸</button> <b>${esc(c.name)}</b> <span class="muted">(${Object.keys(c.ps).length})</span>`)+Object.values(c.ps).sort((a,b)=>b.n-a.n).map(p=>tr(p,'cgp cg'+i,p.id?`<a class="glink" href="#product/${p.id}">${esc(p.name)}</a>`:esc(p.name),' hidden')).join('')).join('');
+  return kp+`<div class="scroll"><table id="tbl" class="cogs"><thead><tr><th>التصنيف / المنتج</th><th>الكمية المباعة</th><th>صافي المبيعات</th><th>متوسط تكلفة الوحدة</th><th>تكلفة البضاعة المباعة</th><th>التكلفة المسجلة وقت البيع</th><th>مجمل الربح</th><th>نسبة التكلفة</th><th>من المبيعات</th></tr></thead><tbody>${body||'<tr><td colspan="9" class="empty">لا توجد مبيعات في هذه الفترة</td></tr>'}</tbody>${rows.length?`<tfoot><tr><td>الإجمالي</td><td>${num(r3(Q))}</td><td>${money(N)}</td><td>${money(Q?C/Q:0)}</td><td>${money(C)}</td><td>${money(A)}</td><td>${money(N-C)}</td><td>${pct(C,N)}</td><td>100%</td></tr></tfoot>`:''}</table></div>
+   <p class="muted cgn">تكلفة البضاعة المباعة = تكلفة مكونات المنتج (الوصفة الحالية) + مكونات خيارات الإضافات × الكمية المباعة. «التكلفة المسجلة وقت البيع» هي التكلفة المحفوظة مع الطلب بأسعار المواد يوم البيع. اضغط ▸ لعرض منتجات التصنيف.</p>`}}
+
+/* ===== تقرير استخدامات المواد الخام: المكون داخل في أي منتج / إضافة ===== */
+{RTABS['r-cost'].push('استخدامات المواد في المنتجات');const H=window.__HUBS['r-cost'];H.splice(1,0,['استخدامات المواد الخام في المنتجات والإضافات','r-cost/8']);
+ const ic=i=>(byId('items',i)||{}).cost||0;
+ const optR=o=>o.recipe&&o.recipe.length?o.recipe:o.item?[{item:o.item,qty:o.qty||0}]:[];
+ const uses=id=>{const P=S.products.filter(p=>!p.deleted).flatMap(p=>(p.recipe||[]).filter(l=>l.item===id).map(l=>({p,l})));
+  const O=S.modifiers.filter(m=>!m.deleted).flatMap(m=>(m.options||[]).flatMap((o,oi)=>optR(o).filter(l=>l.item===id).map(l=>({m,o,oi,l}))));
+  const I=S.items.filter(i=>!i.deleted).flatMap(i=>(i.recipe||[]).filter(l=>l.item===id).map(l=>({i,l})));return{P,O,I}};
+ const T=(h,rows,emp)=>`<div class="scroll"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c??''}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${h.length}" class="empty">${emp}</td></tr>`}</tbody></table></div>`;
+ const _rb=window.__rbody;window.__rbody=(k,ti,F,inR,br)=>{if(!(k==='r-cost'&&ti===8))return _rb?_rb(k,ti,F,inR,br):null;
+  const items=S.items.filter(i=>!i.deleted);const it=F.wu&&byId('items',F.wu);
+  const pick=`<div class="wubar"><label class="lbl">اكتب اسم المادة الخام أو كودها<select id="wu-item"><option value="">— كل المواد —</option>${items.map(i=>`<option value="${i.id}"${it&&it.id===i.id?' selected':''}>${esc(i.name)}${i.code?' ('+esc(i.code)+')':''}</option>`).join('')}</select></label>${it?`<button type="button" class="ghost sm" data-act="wuclr">عرض كل المواد</button>`:''}</div>`;
+  if(!it){const rows=items.map(i=>{const u=uses(i.id);return[i,u]}).sort((a,b)=>(b[1].P.length+b[1].O.length)-(a[1].P.length+a[1].O.length));
+   return pick+T(['المادة','كود التعريف','الوحدة','التكلفة','عدد المنتجات','عدد خيارات الإضافات','عدد المواد المصنعة'],rows.map(([i,u])=>[`<a href="#" class="numlnk" data-act="wusel" data-id="${i.id}">${esc(i.name)}</a>`,esc(i.code||''),esc(i.unit||''),money(i.cost||0),u.P.length,u.O.length,u.I.length]),'لا توجد مواد')}
+  const u=uses(it.id);const c=it.cost||0;
+  const head=`<div class="card" style="margin:16px"><div class="ogrid">${[['المادة',`<a class="glink" href="#item/${it.id}">${esc(it.name)}</a>`],['كود التعريف',esc(it.code||'—')],['الوحدة',esc(it.unit||'—')],['تكلفة الوحدة',money(c)],['داخلة في منتجات',u.P.length],['داخلة في خيارات إضافات',u.O.length],['داخلة في مواد مصنعة',u.I.length]].map(([l,v])=>`<div><span>${l}</span><b>${v}</b></div>`).join('')}</div></div>`;
+  const P=T(['المنتج','التصنيف','الكمية في الوحدة','تكلفة المادة في المنتج','تكلفة المنتج','نسبتها من تكلفة المنتج','سعر المنتج','تطبق على'],u.P.map(({p,l})=>{const pc=productCost(p.id);const v=r2(c*(+l.qty||0));
+    return[`<a class="glink" href="#product/${p.id}">${esc(p.name)}</a>`,esc(nameOf('categories',p.cat)||'—'),num(+l.qty||0)+' '+esc(it.unit||''),money(v),money(pc),pc?(v/pc*100).toFixed(1)+'%':'—',p.priceMethod==='open'?'سعر مفتوح':money(p.price),Array.isArray(l.on)&&l.on.length?esc(l.on.join('، ')):'كل الأنواع']}),'هذه المادة غير داخلة في أي منتج');
+  const O=T(['خيار الإضافة','الإضافة','الكمية','تكلفة المادة في الخيار','سعر الخيار','المنتجات المرتبطة بالإضافة'],u.O.map(({m,o,oi,l})=>{const ps=S.products.filter(p=>!p.deleted&&(p.mods||[]).includes(m.id));const cat=ps[0]&&ps[0].cat;
+    return[cat?`<a class="glink" href="#categories/${cat}/r/${m.id}/${oi}">${esc(o.name)}</a>`:esc(o.name),cat?`<a class="glink" href="#categories/${cat}/o/${m.id}">${esc(m.name)}</a>`:esc(m.name),num(+l.qty||0)+' '+esc(it.unit||''),money(r2(c*(+l.qty||0))),money(+o.price||0),ps.map(p=>`<a class="glink" href="#product/${p.id}">${esc(p.name)}</a>`).join('، ')||'—']}),'هذه المادة غير داخلة في أي خيار إضافة');
+  const I=T(['المادة المصنعة','الكمية','الكمية المنتجة (العائد)'],u.I.map(({i,l})=>[`<a class="glink" href="#item/${i.id}">${esc(i.name)}</a>`,num(+l.qty||0)+' '+esc(it.unit||''),num(i.yield||1)+' '+esc(i.unit||'')]),'هذه المادة غير داخلة في أي مادة مصنعة');
+  return pick+head+`<h3 class="wuh">المنتجات (${u.P.length})</h3>`+P+`<h3 class="wuh">خيارات الإضافات (${u.O.length})</h3>`+O+`<h3 class="wuh">المواد المصنعة (${u.I.length})</h3>`+I};
+ document.addEventListener('change',e=>{if(e.target.id!=='wu-item')return;e.stopPropagation();const F=ui.flt['r-cost']||(ui.flt['r-cost']={});F.wu=e.target.value;if(!F.wu)delete F.wu;render()},true);
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-act=wusel],[data-act=wuclr]');if(!b)return;e.preventDefault();e.stopPropagation();const F=ui.flt['r-cost']||(ui.flt['r-cost']={});if(b.dataset.act==='wusel')F.wu=b.dataset.id;else delete F.wu;render()},true);}
+
+/* ===== تقرير تحليل تطبيقات التوصيل: المبيعات والتكلفة بالتصنيف والمنتج والفرع واليوم والساعة ===== */
+{RTABS['r-biz'].push('تحليل تطبيقات التوصيل');const H=window.__HUBS['r-biz'];H.unshift(['تحليل مبيعات وتكلفة تطبيقات التوصيل','r-biz/10']);
+ const ic=i=>(byId('items',i)||{}).cost||0;
+ const modC=l=>(l.mods||[]).reduce((a,o)=>a+(o.recipe?o.recipe.reduce((x,y)=>x+ic(y.item)*(+y.qty||0),0):o.item?ic(o.item)*(+o.qty||0):0),0);
+ const lineCost=l=>r2(((l.kind==='combo'?(l.cost&&l.qty?l.cost/l.qty:0):productCost(l.pid))+modC(l))*l.qty);
+ const DIM=[['app','التطبيق'],['category','التصنيف'],['product','المنتج'],['branch','الفرع'],['day','اليوم'],['hour','الساعة'],['app|category','التطبيق · التصنيف'],['app|product','التطبيق · المنتج'],['app|branch','التطبيق · الفرع'],['app|day','التطبيق · اليوم']];
+ const DAYS=['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+ const pc=(a,b)=>b?(a/b*100).toFixed(1)+'%':'—';
+ const _rb=window.__rbody;window.__rbody=(k,ti,F,inR,br)=>{if(!(k==='r-biz'&&ti===10))return _rb?_rb(k,ti,F,inR,br):null;
+  const apps=(S.apps||[]).filter(a=>!a.deleted);const dim=F.ad||'app';const fa=F.aa||'';
+  const os=S.orders.filter(o=>o.status==='تم'&&inR(o.date)&&(!br||o.branch===br)).map(o=>[o,appOf(o.source)]).filter(([o,a])=>a&&(!fa||a.id===fa));
+  const key=(d,o,a,l)=>{if(d==='app')return a.name;if(d==='branch')return nameOf('branches',o.branch)||'—';if(d==='day')return o.date.slice(0,10);if(d==='hour')return o.date.slice(11,13)+':00';
+   const src=l.kind==='combo'?byId('combos',l.pid):byId('products',l.pid);if(d==='category')return nameOf('categories',src&&src.cat)||'بدون تصنيف';return l.name};
+  const m={};let T0={n:new Set(),q:0,g:0,net:0,tax:0,c:0,cm:0};
+  for(const[o,a]of os){const ratio=o.sub?(o.sub-o.disc)/o.sub:0;const comm=r2(o.total*(+a.comm||0)/100+(+a.fee||0));const tr=o.sub?o.tax/(o.sub-o.disc||1):0;
+   for(const l of o.lines){const sh=o.sub?l.gross/o.sub:0;const net=(l.gross||0)*ratio;const k2=dim.split('|').map(d=>key(d,o,a,l)).join(' · ');
+    const x=m[k2]||(m[k2]={k:k2,n:new Set(),q:0,g:0,net:0,tax:0,c:0,cm:0,col:a.color});
+    for(const y of [x,T0]){y.n.add(o.id);y.q+=l.qty;y.net+=net;y.tax+=o.tax*sh;y.g+=o.total*sh;y.c+=lineCost(l);y.cm+=comm*sh}}}
+  let rows=Object.values(m);rows.sort(['day','hour'].includes(dim)?(a,b)=>a.k<b.k?-1:1:(a,b)=>b.net-a.net);
+  const sel=(id,v,opts)=>`<select id="${id}" class="rsel">${opts.map(([a,b])=>`<option value="${a}"${a===v?' selected':''}>${esc(b)}</option>`).join('')}</select>`;
+  const bar=`<div class="wubar"><label class="lbl">التطبيق ${sel('ad-app',fa,[['','كل التطبيقات'],...apps.map(a=>[a.id,a.name])])}</label><label class="lbl">تجميع بـ ${sel('ad-dim',dim,DIM)}</label></div>`;
+  const prof=x=>x.net-x.c-x.cm;
+  const kp=`<div class="kpis cogk">${[['طلبات التطبيقات',num(T0.n.size)],['إجمالي المبيعات (شامل الضريبة)',money(T0.g)],['صافي المبيعات',money(T0.net)],['تكلفة البضاعة المباعة',money(T0.c)],['عمولات التطبيقات',money(T0.cm)],['صافي الربح بعد العمولة',money(prof(T0))]].map(([l,v])=>`<div class="kpi"><span>${l}</span><b>${v}</b></div>`).join('')}</div>`;
+  const lbl=DIM.find(d=>d[0]===dim)[1];
+  const td=x=>[num(x.n.size),num(r3(x.q)),money(x.g),money(x.net),money(x.c),`<span class="fc ${x.net&&x.c/x.net>.35?'hi':''}">${pc(x.c,x.net)}</span>`,money(x.cm),pc(x.cm,x.g),`<b>${money(prof(x))}</b>`,pc(prof(x),x.net),pc(x.net,T0.net)];
+  const tbl=`<div class="scroll"><table id="tbl" class="cogs"><thead><tr><th>${lbl}</th><th>الطلبات</th><th>الكمية</th><th>إجمالي المبيعات</th><th>صافي المبيعات</th><th>تكلفة البضاعة المباعة</th><th>نسبة التكلفة</th><th>العمولة</th><th>نسبة العمولة</th><th>صافي الربح</th><th>هامش الربح</th><th>من المبيعات</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(x.k)}${dim==='day'?' <span class="muted">'+DAYS[new Date(x.k).getDay()]+'</span>':''}</td>${td(x).map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="12" class="empty">لا توجد طلبات من تطبيقات التوصيل في هذه الفترة</td></tr>'}</tbody>${rows.length?`<tfoot><tr><td>الإجمالي</td>${td(T0).map(c=>`<td>${c}</td>`).join('')}</tr></tfoot>`:''}</table></div>`;
+  return bar+kp+tbl+`<p class="muted cgn">الطلبات تُنسب للتطبيق من «مصدر الطلب». التكلفة = مكونات الوصفة الحالية + مكونات خيارات الإضافات × الكمية. العمولة = نسبة التطبيق × إجمالي الطلب + الرسوم الثابتة، وتوزَّع على أصناف الطلب حسب قيمتها. صافي الربح = صافي المبيعات − التكلفة − العمولة.</p>`};
+ document.addEventListener('change',e=>{const t=e.target;if(t.id!=='ad-app'&&t.id!=='ad-dim')return;e.stopPropagation();const F=ui.flt['r-biz']||(ui.flt['r-biz']={});if(t.id==='ad-app'){F.aa=t.value;if(!F.aa)delete F.aa}else F.ad=t.value;render()},true);}
 
 }
 </script>
