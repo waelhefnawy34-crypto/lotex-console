@@ -4,7 +4,7 @@ const ULS='lotex.user';
 const acctEmail=()=>(SBX&&SBX.email&&SBX.email())||'';
 // the signed-in account is always the owner: full permissions, cannot be removed, demoted or limited
 function ensureOwner(){let r=S.roles.find(x=>x.owner),ch=false;if(!r){r={id:uid(),name:'المالك',all:true,owner:true,perms:[]};S.roles.unshift(r);ch=true}
- if(!r.all){r.all=true;ch=true}let u=S.users.find(x=>x.owner);const em=acctEmail();
+ if(!r.all){r.all=true;ch=true}let u=S.users.find(x=>x.owner);const em=SBX&&SBX.member&&SBX.member()?'':acctEmail();
  if(!u){u={id:uid(),name:'المالك',email:em,pin:'',role:r.id,branches:[],active:true,owner:true,created:localStamp()};S.users.unshift(u);ch=true}
  if(em&&u.email!==em){u.email=em;ch=true}if(u.role!==r.id||u.active===false||(u.branches||[]).length){u.role=r.id;u.active=true;u.branches=[];ch=true}
  if(ch&&S.branches.length)persist('users','roles');return u}

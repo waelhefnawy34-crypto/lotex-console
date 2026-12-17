@@ -1301,3 +1301,15 @@ if(!KEYS.includes('shifts'))KEYS.push('shifts');
     else{const u=URL.createObjectURL(blob);d.querySelector('.rcwrap').innerHTML=`<img src="${u}" alt="الفاتورة" style="width:100%;max-width:320px;display:block;margin:auto">`;toast('اضغط مطولاً على الصورة لحفظها أو مشاركتها')}}}};
  printHtml=function(html){if(touch()||IOSPWA())preview(html);else{document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch(e){}});sysPrint(html)}};
 }
+
+/* ===== أكثر من بريد على بيانات المطعم (أعضاء الحساب السحابي) ===== */
+{const isM=()=>!!(SBX&&SBX.member&&SBX.member());
+ const _cu=curUser;curUser=function(){if(!isM())return _cu();const em=(SBX.email()||'').toLowerCase();const act=S.users.filter(u=>u.active!==false&&!u.deleted);
+  const me=act.find(u=>!u.owner&&(u.email||'').trim().toLowerCase()===em);const sel=act.find(u=>u.id===localStorage.getItem(ULS));
+  if(sel&&me&&sel.id!==me.id&&sel.pin)return sel;return me||{id:'_none',name:em||'مستخدم',role:'_none',branches:[],dash:false,app:false}};
+ addEventListener('lotex-member',()=>{try{localStorage.removeItem(ULS)}catch(e){}});
+ // تنبيه في صفحة المستخدمين لشرح الدخول بالبريد
+ const _r=render;render=function(){const x=_r();try{if(route()==='users'&&SBX&&!isM()){const m=$('#main');if(m&&!$('#cloudnote')){const h=m.querySelector('.head');const miss=SBX.membersMissing&&SBX.membersMissing();
+   const html=`<div id="cloudnote" class="cnote${miss?' bad':''}">${miss?'<b>دخول الموظفين بالبريد غير مفعّل بعد:</b> شغّل ملف الإعداد في قاعدة البيانات مرة واحدة (Supabase ← SQL Editor). بعدها أي مستخدم له بريد إلكتروني ووصول للوحة التحكم يقدر يدخل بإيميله على نفس بيانات المطعم.':'<b>دخول الموظفين بالبريد:</b> أي مستخدم نشط له بريد إلكتروني و"الوصول للوحة التحكم" مفعّل يقدر يسجل دخول بإيميله ويشوف بيانات المطعم حسب صلاحيات دوره. أنشئ له حساب الدخول من Supabase ← Authentication ← Users ← Add user بنفس البريد.'}</div>`;
+   if(h)h.insertAdjacentHTML('afterend',html);else m.insertAdjacentHTML('afterbegin',html)}}}catch(e){console.error(e)}return x}}
+Object.defineProperties(window.__lx,{persist:{value:(...k)=>persist(...k)},render:{value:()=>render()},ME:{get(){return ME}},SBX:{get(){return SBX}}});
