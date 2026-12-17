@@ -517,3 +517,20 @@ Object.assign(CRUD.sheets,{doc:1,cf:['name','name2'],editable:()=>true,
  doc:r=>({info:[['الاسم',r.name],['الرقم المرجعي',r.ref],['الاسم الثانوي',r.name2],['تم الإنشاء في',r.created],['عدد المواد',(r.lines||[]).length]],
   head:['الاسم','كود التعريف','التصنيف','وحدة التخزين'],rows:(r.lines||[]).map(l=>{const i=byId('items',l.item)||{};return[i.name||'—',i.code||'',nameOf('icats',i.cat)||'—',i.sunit||i.unit||'']})})});
 {const _r=render;render=function(){let ch=0;for(const s of S.sheets||[]){if(!s.lines){s.lines=(s.items||[]).map(item=>({item}));ch=1}const ids=s.lines.map(l=>l.item);if(JSON.stringify(ids)!==JSON.stringify(s.items||[])){s.items=ids;ch=1}}if(ch)persist('sheets');return _r()}}
+
+/* ===== ألوان تطبيقات التوصيل (دائرة 3D) ===== */
+const APPC={'هنقرستيشن':'#ffd21f','كيتا':'#d99a00','جاهز':'#e53935','ذا شيفز':'#7b4a2a','نينجا':'#1b5e20','تويو':'#1e88e5','مرسول':'#00a3a3'};
+const appColor=a=>a&&(a.color||APPC[a.name])||'#9aa6b4';
+const dot3=(c,s=14)=>`<i class="dot3" style="--c:${c};width:${s}px;height:${s}px"></i>`;
+const appDot=n=>{const a=appOf(n);return a?dot3(appColor(a)):''};
+const emo=c=>{const h=c.replace('#','');const r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16);
+ const P=[['🔴',229,57,53],['🟡',255,210,31],['🟠',217,154,0],['🟤',123,74,42],['🟢',27,94,32],['🔵',30,136,229],['🟣',142,36,170],['⚫',30,30,30],['⚪',230,230,230]];
+ return P.map(p=>[p[0],(p[1]-r)**2+(p[2]-g)**2+(p[3]-b)**2]).sort((x,y)=>x[1]-y[1])[0][0]};
+CRUD.apps.fields.splice(3,0,{k:'color',l:'لون التطبيق',t:'custom',h:'لون الدائرة التي تميز التطبيق في الكاشير والطلبات والتقارير',
+ html:(v,id,ro)=>`<label class="full">لون التطبيق<span style="display:flex;align-items:center;gap:10px"><input type="color" id="${id}" value="${esc(v||'#9aa6b4')}" style="width:56px;height:38px;padding:2px"${ro?' disabled':''}><span class="muted">يظهر كدائرة بجانب اسم التطبيق</span></span></label>`,read:id=>$('#'+id).value});
+{const _c=CRUD.apps.cards;CRUD.apps.cards=r=>_c(r).replace('<b>','<b class="appn">'+dot3(appColor(r),18));
+ CRUD.apps.cols[0]=['الاسم',r=>r.name,null,r=>`<span class="appn">${dot3(appColor(r))}${esc(r.name)}</span>`];}
+{const so=srcOpts;srcOpts=function(b){return so(b).map(([v,l])=>{const a=appOf(v);return[v,a?emo(appColor(a))+' '+l:l]})}}
+{const ar=appReport;appReport=function(list,ok){const R=ar(list,ok);for(const a of S.apps||[])R.body=R.body.split(`<td>${esc(a.name)}</td>`).join(`<td><span class="appn">${dot3(appColor(a))}${esc(a.name)}</span></td>`);return R}}
+if(CRUD.orders){const i=CRUD.orders.cols.findIndex(c=>c[0]==='المصدر');if(i>=0)CRUD.orders.cols[i]=['المصدر',r=>r.source,null,r=>`<span class="appn">${appDot(r.source)}${esc(r.source||'')}</span>`]}
+{const _r=render;render=function(){let ch=0;for(const a of S.apps||[])if(!a.color&&APPC[a.name]){a.color=APPC[a.name];ch=1}if(ch)persist('apps');return _r()}}
