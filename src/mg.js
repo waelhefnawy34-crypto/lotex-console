@@ -1225,3 +1225,53 @@ if(!KEYS.includes('shifts'))KEYS.push('shifts');
 
 /* ===== شعار البرنامج في رأس الصفحة على الجوال ===== */
 {const fill=()=>{const a=document.getElementById('mlogo'),l=document.querySelector('.app>aside .brand .logo');if(a&&l&&!a.firstChild)a.innerHTML=l.outerHTML.replace(/id="lg([A-Z])"/g,'id="mlg$1"').replace(/url\(#lg([A-Z])\)/g,'url(#mlg$1)')+'<b>لوتكس كونسول</b>'};fill();const _r=render;render=function(){const x=_r.apply(this,arguments);try{fill()}catch(e){}return x}}
+
+/* ===== مركز الإشعارات (الجرس) + إشعارات المتصفح ===== */
+{const LS=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},SV=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+ const NT=[['stock','المخزون (تحت الحد الأدنى والرصيد السالب)'],['xfer','التحويلات (وارد للاستلام، طلبات بانتظار الإرسال، مُرجعة)'],['po','أوامر الشراء (بانتظار الموافقة أو الاستلام)'],['shift','الورديات المفتوحة من أيام سابقة'],['draft','المستندات المسودة القديمة']];
+ const on=t=>(LS('lotex.ntypes',{})[t]!==false);
+ const inB=b=>!BR||b===BR;const can=k=>typeof canPage!=='function'||canPage(k);const today=localDate();
+ const old=r=>String(r.date||r.created||'').slice(0,10)<today;
+ window.lxNotifs=()=>{const N=[];const add=(t,id,sig,lvl,title,sub,href)=>{if(on(t))N.push({key:t+':'+id+':'+sig,t,lvl,title,sub,href})};
+  try{if(can('items')){const it=S.items.filter(i=>!i.deleted);const bs=BR?[BR]:S.branches.filter(b=>!b.deleted).map(b=>b.id);
+   const low=it.filter(i=>i.min>0&&bs.some(b=>stock(i.id,b)<i.min)),neg=it.filter(i=>bs.some(b=>stock(i.id,b)<0));
+   if(low.length)add('stock','low',low.length,'warn',`${low.length} مادة تحت الحد الأدنى`,low.slice(0,3).map(i=>i.name).join('، ')+(low.length>3?' …':''),'#items');
+   if(neg.length)add('stock','neg',neg.length,'bad',`${neg.length} مادة رصيدها سالب`,neg.slice(0,3).map(i=>i.name).join('، ')+(neg.length>3?' …':''),'#items')}
+  if(can('transfers'))for(const t of S.transfers||[]){const h='#doc/transfers/'+t.id,fr=nameOf('branches',t.from),to=nameOf('branches',t.to);
+   if(t.status==='مرسل'&&inB(t.to))add('xfer',t.id,'sent','info',`تحويل وارد بانتظار الاستلام ${t.ref||''}`,`من ${fr} إلى ${to}`,h);
+   else if(t.status==='معلق'&&inB(t.from))add('xfer',t.id,'req','info',`طلب تحويل بانتظار الإرسال ${t.ref||''}`,`طلبه ${to} من ${fr}`,h);
+   else if(t.status==='مسودة'&&t.returned&&inB(t.to))add('xfer',t.id,'ret','warn',`طلب تحويل مُرجع للتعديل ${t.ref||''}`,`أرجعه ${fr}`,h)}
+  if(can('purchases'))for(const p of S.purchases||[]){if(!inB(p.branch))continue;const h='#doc/purchases/'+p.id,su=nameOf('suppliers',p.supplier)||'';
+   if(p.status==='معلق')add('po',p.id,'p','info',`أمر شراء بانتظار الموافقة ${p.ref||''}`,su,h);
+   else if(p.status==='مؤكد')add('po',p.id,'c','info',`أمر شراء مؤكد بانتظار الاستلام ${p.ref||''}`,su,h)}
+  for(const s of S.shifts||[])if(s.status==='مفتوحة'&&inB(s.branch)&&String(s.opened||'').slice(0,10)<today)add('shift',s.id,'o','warn',`وردية مفتوحة من ${String(s.opened).slice(0,10)} ${s.ref||''}`,`${nameOf('branches',s.branch)} · ${s.user||''}`,'#pos');
+  for(const k of ['purchasing','transfers','counts','productions','waste','qadjust','cadjust']){if(!CRUD[k]||!can(k))continue;const d=(S[k]||[]).filter(r=>r.status==='مسودة'&&!r.returned&&old(r)&&inB(r.branch||r.to||r.from));
+   if(d.length)add('draft',k,d.length,'mute',`${d.length} ${CRUD[k].one||k} مسودة من أيام سابقة`,'لم تُحفظ نهائيًا بعد','#'+k)}}catch(e){console.error(e)}
+  return N};
+ const seen=()=>new Set(LS('lotex.nseen',[]));
+ const bellHtml=(N,u)=>`<span class="hpop"><button class="ib" id="hbell" type="button" aria-label="الإشعارات" title="الإشعارات">${FI(FIC.bell)}${u?`<i>${u>99?'99+':u}</i>`:''}</button><div class="hmenu nmenu" id="hbell-m" hidden></div></span>`;
+ const perm=()=>typeof Notification==='undefined'?'none':Notification.permission;
+ const panel=()=>{const N=lxNotifs(),sn=seen();const P=perm(),en=LS('lotex.npush',false)&&P==='granted';
+  const pb=P==='none'?'<small class="muted">المتصفح لا يدعم الإشعارات</small>':P==='denied'?'<small class="muted">الإشعارات محظورة من المتصفح: فعّلها من إعدادات الموقع (رمز القفل بجانب الرابط)</small>':`<label class="nsw"><input type="checkbox" id="n-push"${en?' checked':''}> إشعارات على سطح المكتب والجوال</label>`;
+  return `<div class="nh"><b>الإشعارات</b>${N.length?'<button class="sm ghost" data-act="nread">تحديد الكل كمقروء</button>':''}</div>
+  <div class="nl">${N.map(n=>`<a class="ni n-${n.lvl}${sn.has(n.key)?'':' new'}" href="${n.href}" data-nk="${esc(n.key)}"><span class="nd"></span><span><b>${esc(n.title)}</b><small>${esc(n.sub||'')}</small></span></a>`).join('')||'<div class="ne">لا توجد إشعارات جديدة ✓</div>'}</div>
+  <div class="nf">${pb}<details><summary>أنواع الإشعارات</summary>${NT.map(([k,l])=>`<label class="nsw"><input type="checkbox" data-nt="${k}"${on(k)?' checked':''}> ${l}</label>`).join('')}</details></div>`};
+ const push=N=>{if(!LS('lotex.npush',false)||perm()!=='granted')return;const done=new Set(LS('lotex.npushed',[])),sn=seen();let c=0;
+  for(const n of N){if(done.has(n.key)||sn.has(n.key))continue;done.add(n.key);if(c++<3)try{const x=new Notification('لوتكس · '+n.title,{body:n.sub||'',icon:'icon-192.png',tag:n.key,lang:'ar',dir:'rtl'});x.onclick=()=>{window.focus();location.hash=n.href.slice(1);x.close()}}catch(e){}}
+  SV('lotex.npushed',[...done].slice(-500))};
+ const paint=()=>{const B=$('#bell');if(!B)return;const N=lxNotifs(),sn=seen(),u=N.filter(n=>!sn.has(n.key)).length;const m=$('#hbell-m'),open=m&&!m.hidden;
+  B.innerHTML=bellHtml(N,u);if(open){const m2=$('#hbell-m');m2.innerHTML=panel();m2.hidden=false}push(N)};
+ window.lxBell=paint;
+ {const _r=render;render=function(){const x=_r();try{paint()}catch(e){console.error(e)}return x}}
+ setInterval(()=>{try{if(!document.hidden)paint()}catch(e){}},60000);
+ const markAll=()=>{SV('lotex.nseen',[...new Set([...seen(),...lxNotifs().map(n=>n.key)])].slice(-1000))};
+ document.addEventListener('click',e=>{if(e.target.closest('#hbell')){const m=$('#hbell-m');const o=m.hidden;closeH();if(o){m.innerHTML=panel();m.hidden=false}e.stopPropagation();return}
+  const a=e.target.closest('.ni[data-nk]');if(a){const s=seen();s.add(a.dataset.nk);SV('lotex.nseen',[...s].slice(-1000));setTimeout(paint,0);return}
+  if(e.target.closest('[data-act=nread]')){markAll();paint();const m=$('#hbell-m');m.innerHTML=panel();m.hidden=false;e.stopPropagation();return}
+  if(e.target.closest('#hbell-m'))e.stopPropagation()},true);
+ document.addEventListener('change',async e=>{const t=e.target;if(t.dataset&&t.dataset.nt){const o=LS('lotex.ntypes',{});o[t.dataset.nt]=t.checked;SV('lotex.ntypes',o);paint();$('#hbell-m').innerHTML=panel();$('#hbell-m').hidden=false;return}
+  if(t.id==='n-push'){if(t.checked){let p=perm();if(p==='default'){try{p=await Notification.requestPermission()}catch(err){}}
+    if(p==='granted'){SV('lotex.npush',true);SV('lotex.npushed',lxNotifs().map(n=>n.key));toast('تم تفعيل الإشعارات على هذا الجهاز');try{new Notification('لوتكس كونسول',{body:'الإشعارات مفعّلة. هيوصلك تنبيه لما يحصل جديد.',icon:'icon-192.png'})}catch(err){}}
+    else{t.checked=false;toast(p==='denied'?'الإشعارات محظورة من المتصفح: فعّلها من إعدادات الموقع':'لم يتم السماح بالإشعارات')}}
+   else{SV('lotex.npush',false);toast('أُوقفت إشعارات الجهاز')}const m=$('#hbell-m');m.innerHTML=panel();m.hidden=false}});
+}
