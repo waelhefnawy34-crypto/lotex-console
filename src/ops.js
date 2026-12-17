@@ -135,7 +135,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pos-q
 document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='tax-incl'){try{need('act.data')}catch(x){t.checked=!t.checked;return toast(x.message,true)}S.meta.taxInclusive=t.checked;persist('meta');toast(t.checked?'الأسعار الآن شاملة الضريبة':'الأسعار الآن غير شاملة الضريبة');return}
  if(t.id!=='fx-file'||!t.files[0])return;try{need('act.data')}catch(x){t.value='';return toast(x.message,true)}
- const f=t.files[0];f.text().then(txt=>{let D;try{D=JSON.parse(txt)}catch(x){throw new Error('الملف ليس JSON صالحًا')}if(!D||!D.m||D.idx!=='compact-v1')throw new Error('هذا ليس ملف بيانات فودكس');
+ const f=t.files[0];toast('جارٍ قراءة الملف…');f.text().then(txt=>{txt=txt.replace(/^\uFEFF/,'').trim();let D;try{D=JSON.parse(txt)}catch(x){throw new Error('الملف ليس JSON صالحًا')}if(!D||!D.m||D.idx!=='compact-v1')throw new Error('هذا ليس ملف بيانات فودكس ('+f.name+')');
   ask('سيحل محتوى الملف محل كل البيانات الحالية. متابعة؟',()=>{try{const r=importFoodics(D);BR='';persist(...KEYS,'meta');render();toast(`استُورد ${r.items} مادة و${r.products} منتج و${r.orders} طلب`)}catch(x){toast('تعذّر الاستيراد: '+x.message,true)}})}).catch(x=>toast(x.message,true)).finally(()=>t.value='')},true);
 window.__lx={NAV,CRUD,rowsOf,RTABS,GB,get S(){return S},can,curUser};
 
