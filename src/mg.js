@@ -231,7 +231,7 @@ PGROUPS.find(g=>g[0]==='صلاحيات الإدارة')[1].push(['a.apps','إد�
 // app price difference (not for imported orders, which carry their real prices)
 const _price2=priceOrder;
 priceOrder=function(d){const a=!d.noCharges&&appOf(d.source);const adj=a&&a.active!==false?+a.adj||0:0;if(!adj)return _price2(d);const f=1+adj/100;
- return _price2({...d,lines:d.lines.map(l=>{const src=l.kind==='combo'?byId('combos',l.pid):byId('products',l.pid);return{...l,price:r2((l.price!=null?+l.price:src?+src.price:0)*f),mods:(l.mods||[]).map(m=>({...m,price:r2((+m.price||0)*f)}))}})})};
+ return _price2({...d,lines:d.lines.map(l=>{const src=l.kind==='combo'?byId('combos',l.pid):byId('products',l.pid);return{...l,price:l.ptag?l.price:r2((l.price!=null?+l.price:src?+src.price:0)*f),mods:(l.mods||[]).map(m=>({...m,price:r2((+m.price||0)*f)}))}})})};
 document.addEventListener('change',e=>{if(e.target.id!=='c-source')return;const a=appOf(e.target.value);if(a){cart.type=a.otype||'توصيل';render()}});
 function appReport(list,ok){const m={};for(const o of list){const a=appOf(o.source);if(!a)continue;const x=m[a.id]||(m[a.id]={a,n:0,gross:0,net:0,tax:0,ret:0,rn:0});if(o.status==='مرتجع'){x.ret+=o.total;x.rn++;continue}x.n++;x.gross+=o.total;x.net+=o.total-o.tax;x.tax+=o.tax}
  const rows=Object.values(m).map(x=>({...x,comm:r2(x.gross*(+x.a.comm||0)/100+(+x.a.fee||0)*x.n)})).sort((a,b)=>b.gross-a.gross);const S_=(f)=>rows.reduce((s,r)=>s+f(r),0);const all=ok.reduce((s,o)=>s+o.total,0)||1;
@@ -692,3 +692,79 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act=hedit]
   WR.forEach(n=>{if(!S.reasons.some(r=>r.kind==='هدر'&&!r.deleted&&r.name===n)){S.reasons.push({id:uid(),name:n,kind:'هدر'});ch=1}});if(ch)persist('reasons')};
  const f=CRUD.waste.createFields.find(x=>x.k==='reason');f.o=()=>{ensureWR();const a=S.reasons.filter(r=>r.kind==='هدر'&&!r.deleted).map(r=>r.name);return[...new Set([...WR,...a])].map(n=>[n,n])};f.req=1;
  const _r=render;render=function(){if(S.reasons)try{ensureWR()}catch(e){}return _r.apply(this,arguments)};}
+
+/* ===== صفحة المنتج مثل فودكس (فيديو المنتجات) ===== */
+{const OT=()=>OTYPES.slice();const table=(h,rows)=>`<div class="scroll"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c??''}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${h.length}" class="empty">لا توجد بيانات</td></tr>`}</tbody></table></div>`;
+ const NUT=[['cal','السعرات الحرارية','كيلو كالوري'],['protein','البروتين','غرام'],['fat','الدهون الكلية','غرام'],['sat','الدهون المشبعة','غرام'],['trans','الدهون المتحولة','غرام'],['chol','الكوليسترول','ملغرام'],['carb','الكربوهيدرات','غرام'],['fiber','الألياف','غرام'],['sugar','السكر','غرام'],['sodium','الصوديوم','ملغرام']];
+ const dot=c=>`<span class="pdot" style="background:${c||'#3b82f6'}"></span>`;
+ const ms=(p,m)=>{p.modset=p.modset||{};const d=p.modset[m.id]||{};return{min:d.min??0,max:d.max??m.options.length,free:d.free??0,def:d.def||[],excl:d.excl||[],uniq:!!d.uniq}};
+ window.__ms=ms;
+ const onArr=l=>Array.isArray(l.on)?l.on:(l.on1?[l.on1]:OT());
+ const brTable=(p,key,lnk)=>{const ids=p[key]||[];return ids.length?table(['الفرع','الرقم المرجعي',''],ids.map(b=>{const B=byId('branches',b)||{};return[esc(B.name||'—'),esc(B.code||''),`<a href="#" class="glink" style="color:#16a34a" data-act="pp-unbr" data-key="${key}" data-b="${b}" data-id="${p.id}">${lnk}</a>`]})):''};
+ productPage=function(id){const p=byId('products',id);if(!p)return dhead('products','المنتج غير موجود','','');const cost=productCost(p.id);p.nutr=p.nutr||{};
+  const tx=nameOf('taxes',p.tax)||nameOf('taxgroups',p.tax);
+  const info=[['الاسم',p.name],['الاسم الثانوي',p.name2],['التصنيف',nameOf('categories',p.cat)],['كود التعريف',p.code],['باركود',p.barcode],['مجموعة ضريبية',tx],['طريقة التسعير',p.priceMethod==='open'?'سعر مفتوح':'السعر الثابت'],['طريقة البيع',p.sellBy==='weight'?'الوزن':'الوحدة'],
+   ['طريقة حساب التكلفة',p.costMethod==='fixed'?'تكلفة ثابتة':'من المكونات'],['وقت التحضير',p.prep?p.prep+' دقيقة':''],['السعر',p.priceMethod==='open'?'سعر مفتوح':money(p.price)],['تكلفة المكونات',money(cost)],['السعرات الحرارية',p.cal||p.nutr.cal],['يحتوي على نسبة عالية من الملح',p.salt?'نعم':'لا'],['التكلفة %',pct(p.price?cost/p.price*100:0)],['وقت المنتج',p.ptime||'']];
+  const tags=(p.tags||[]).map(t=>byId('tags',t)).filter(Boolean);
+  const mods=(p.mods||[]).map(m=>byId('modifiers',m)).filter(Boolean);
+  const B=(a,l,x='')=>`<button class="sm ghost" data-act="${a}" data-id="${p.id}"${x}>${l}</button>`;
+  const recRows=(p.recipe||[]).map((l,i)=>{const it=byId('items',l.item)||{};const on=onArr(l);
+   return[`${dot('#3b82f6')} ${esc(it.name||'?')}`,esc(it.code||''),num(l.qty)+' '+esc(it.iunit||it.unit||''),money((it.cost||0)*l.qty),`<span class="otc">${OT().map(t=>`<button type="button" class="otb${on.includes(t)?' on':''}" data-act="pp-on" data-id="${p.id}" data-i="${i}" data-t="${t}">${t}</button>`).join('')}</span>`]});
+  const ptags=Object.entries(p.ptags||{}).map(([a,v])=>{const ap=byId('apps',a);return ap?[`<a href="#" class="glink" data-act="pp-ptag" data-id="${p.id}" data-a="${a}">${esc(ap.name)}</a>`,money(v)]:null}).filter(Boolean);
+  const bp=Object.entries(p.bprice||{}).filter(([b,v])=>v!==''&&v!=null).map(([b,v])=>[esc(nameOf('branches',b)),money(v)]);
+  const T=(h,rows,cls)=>table(h,rows).replace('<table','<table class="'+(cls||'')+'"');
+  return dhead('products',esc(p.name),p.active?'نشط':'غير نشط',`<button class="ghost" data-act="ptog" data-id="${p.id}">${p.active?'إلغاء تنشيط المنتج':'تنشيط المنتج'}</button><button data-act="edit" data-k="products" data-id="${p.id}">تعديل المنتج</button>`)+infoGrid(info)
+   +section('الوسوم',tags.length?`<div class="tagrow">${tags.map(t=>`<span class="chipx">${esc(t.name)}</span>`).join('')}</div>`:hint('أضف وسوم لمساعدتك على تصفية المنتجات و تجميعهم بسهولة. يمكنك إنشاء وسوم مثل منتجات صحية، عضوية إلخ.'),B('pp-tags','إضافة وسوم'))
+   +section('الإضافات',mods.length?T(['الاسم','أقل خيارات','أقصى خيارات','الخيارات المجانية'],mods.map(m=>{const d=ms(p,m);return[`<a href="#" class="glink" data-act="pp-mod" data-id="${p.id}" data-m="${m.id}">${dot('#3b82f6')} ${esc(m.name)}</a>`,d.min,d.max,d.free]})):hint('اربط الإضافات بهذا المنتج لتظهر للكاشير عند البيع.'),B('pp-copymods','نسخ الإضافات')+B('pp-addmods','إضافة إضافة'))
+   +section('المكونات',recRows.length?table(['الاسم','كود التعريف','الكمية','التكلفة','تطبق على'],recRows):hint('أضف مكونات المنتج من مواد المخزون لحساب تكلفته وخصمها من المخزون عند البيع.'),(recRows.length?B('pp-rq','تعديل الكميات'):'')+B('pp-addrec','إضافة مكونات'))
+   +section('سعر مخصص',bp.length?table(['الفرع','السعر'],bp):hint('يمكنك تعيين سعر مختلف لهذا المنتج في الفرع الذي تختاره هنا.'),B('pp-bprice','تحديد الفروع'))
+   +section('غير نشط في الفروع',brTable(p,'offIn','تغير للحالة النشطة')||hint('حدد الفروع التي لا يظهر فيها هذا المنتج للكاشير.'),B('pp-br','تحديد الفروع',' data-key="offIn"'))
+   +section('نفذ من المخزون',brTable(p,'oos','تغير للحالة المتوفرة')||hint('قم بتعيين هذا المنتج كمنتج انتهى مخزونه في الفروع التي تحددها هنا، يمكن للكاشير بيع المنتجات التي انتهى مخزونها.'),B('pp-br','تحديد الفروع',' data-key="oos"'))
+   +section('ينطبق على وسم السعر',ptags.length?table(['الاسم','السعر'],ptags):hint('حدد سعرًا خاصًا لهذا المنتج في تطبيقات التوصيل.'),B('pp-ptag','إضافة وسم سعر'))
+   +section('المجموعات',hint('أضف هذا المنتج لأحد مجموعات قائمة المنتجات (اذهب إلى قائمة المنتجات > المجموعات) لتصميم قائمة المنتجات الخاصة بك و تعين الأجهزة التي يمكن من خلالها بيع هذا المنتج.'))
+   +section('القيم الغذائية',table(['المكون','القيمة','الوحدة'],NUT.map(([k,l,u])=>[l,p.nutr[k]!=null&&p.nutr[k]!==''?num(p.nutr[k]):(k==='cal'&&p.cal?num(p.cal):'-'),u])),B('pp-nutr','تعديل القيم الغذائية'))};
+ const save=p=>{p.updated=localStamp();persist('products');render()};
+ const F=(title,fields,rec,cb)=>openForm(title,fields,rec,v=>{cb(v)});
+ const modDlg=(p,m)=>{const d=ms(p,m);const oo=()=>m.options.map((o,i)=>[String(i),o.name]);
+  F('تحديث الإضافة: '+esc(m.name),[{k:'min',l:'أقل خيارات',t:'num',req:1,h:'أقل عدد خيارات يجب اختياره'},{k:'max',l:'أقصى خيارات',t:'num',req:1,h:'أقصى عدد خيارات يمكن اختياره'},{k:'free',l:'الخيارات المجانية',t:'num',req:1,h:'عدد الخيارات التي تضاف مجاناً'},
+   {k:'def',l:'الخيارات الإفتراضية',t:'multi',o:oo,h:'الخيارات المختارة تلقائياً'},{k:'excl',l:'الخيارات الغير مضمنة',t:'multi',o:oo,h:'خيارات لا تظهر مع هذا المنتج'},{k:'uniq',l:'خيارات فريدة',t:'chk',h:'عند تفعيل هذا الخيار يمكن إضافة كل خيار من خيارات هذه الإضافة مرة واحدة فقط.'}],
+   {min:d.min,max:d.max,free:d.free,def:d.def.map(String),excl:d.excl.map(String),uniq:d.uniq},v=>{if(+v.min>+v.max)throw new Error('أقل خيارات أكبر من أقصى خيارات');p.modset[m.id]={min:+v.min||0,max:+v.max||0,free:+v.free||0,def:v.def.map(Number),excl:v.excl.map(Number),uniq:!!v.uniq};save(p)});
+  const fb=$('#frm .btns');fb&&fb.insertAdjacentHTML('afterbegin',`<button type="button" class="link danger" data-act="pp-unmod" data-id="${p.id}" data-m="${m.id}">حذف</button>`)};
+ const qtyDlg=p=>{form=null;const D=$('#dlg');D.innerHTML=`<div><h2>تعديل الكميات</h2><div class="qcl">${(p.recipe||[]).map((l,i)=>{const it=byId('items',l.item)||{};return`<div class="qcc"><h4>${esc(it.name||'')} (${esc(it.code||'')})</h4><label>الكمية (${esc(it.iunit||it.unit||'')}) <b class="req">*</b><input type="number" step="any" min="0" id="rq${i}" value="${+l.qty||0}"></label><button type="button" class="link danger" data-rmi="${i}">حذف المكون</button></div>`}).join('')}</div><div class="btns"><button type="button" id="rq-go">حفظ</button><button type="button" class="ghost" data-act="close">إغلاق</button></div></div>`;dlgSize('md');D.showModal();
+  const rm=new Set();D.querySelectorAll('[data-rmi]').forEach(b=>b.onclick=()=>{rm.add(+b.dataset.rmi);b.closest('.qcc').style.display='none'});
+  $('#rq-go').onclick=()=>{p.recipe=p.recipe.map((l,i)=>({...l,qty:+$('#rq'+i).value||0})).filter((l,i)=>!rm.has(i)&&l.qty>0);D.close();save(p);toast('تم تحديث الكميات')}};
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-act^="pp-"]');if(!b)return;e.preventDefault();e.stopPropagation();const p=byId('products',b.dataset.id);if(!p)return;const a=b.dataset.act;
+  try{
+  if(a==='pp-on'){const l=p.recipe[+b.dataset.i];let on=onArr(l);const t=b.dataset.t;on=on.includes(t)?on.filter(x=>x!==t):[...on,t];l.on=on;delete l.on1;save(p)}
+  else if(a==='pp-tags')F('إضافة وسوم',[{k:'tags',l:'الوسوم',t:'multi',o:tagOpts('المنتجات')},{k:'nt',l:'وسم جديد',h:'اكتب اسم وسم جديد لإنشائه وإضافته'}],{tags:p.tags||[]},v=>{const t=v.tags||[];if(v.nt&&v.nt.trim()){const n={id:uid(),name:v.nt.trim(),kind:'المنتجات'};S.tags.push(n);t.push(n.id);persist('tags')}p.tags=t;save(p)});
+  else if(a==='pp-addmods')F('إضافة إضافة',[{k:'mods',l:'الإضافات',t:'multi',o:opts('modifiers')}],{mods:p.mods||[]},v=>{p.mods=v.mods;save(p)});
+  else if(a==='pp-copymods')F('نسخ الإضافات',[{k:'src',l:'المنتج',t:'sel',req:1,o:()=>S.products.filter(x=>!x.deleted&&x.id!==p.id&&(x.mods||[]).length).map(x=>[x.id,x.name]),h:'انسخ إضافات منتج آخر وإعداداتها إلى هذا المنتج'}],{},v=>{const s=byId('products',v.src);p.mods=[...new Set([...(p.mods||[]),...(s.mods||[])])];p.modset={...(p.modset||{}),...JSON.parse(JSON.stringify(s.modset||{}))};save(p)});
+  else if(a==='pp-mod'){const m=byId('modifiers',b.dataset.m);m&&modDlg(p,m)}
+  else if(a==='pp-unmod'){p.mods=(p.mods||[]).filter(x=>x!==b.dataset.m);if(p.modset)delete p.modset[b.dataset.m];$('#dlg').close();save(p)}
+  else if(a==='pp-addrec')addUnitsDlg('products',p.id,{ex:new Set((p.recipe||[]).map(l=>l.item)),save:list=>{p.recipe=[...(p.recipe||[]),...list.map(i=>({item:i.id,qty:1,on:OT()}))];save(p);setTimeout(()=>qtyDlg(p),0)}});
+  else if(a==='pp-rq')qtyDlg(p);
+  else if(a==='pp-bprice')F('سعر مخصص',S.branches.filter(x=>!x.deleted).map(x=>({k:'b_'+x.id,l:x.name+' (ر.س)',t:'num',h:'اتركه فارغاً لاستخدام السعر الأساسي'})),Object.fromEntries(Object.entries(p.bprice||{}).map(([k,v])=>['b_'+k,v])),v=>{p.bprice={};for(const k in v)if(v[k]!==''&&v[k]!=null&&!isNaN(+v[k])&&String(v[k]).trim()!=='')p.bprice[k.slice(2)]=+v[k];save(p)});
+  else if(a==='pp-br'){const key=b.dataset.key;F('تحديد الفروع',[{k:'br',l:'الفروع',t:'multi',o:opts('branches')}],{br:p[key]||[]},v=>{p[key]=v.br;save(p)})}
+  else if(a==='pp-unbr'){const key=b.dataset.key;p[key]=(p[key]||[]).filter(x=>x!==b.dataset.b);save(p)}
+  else if(a==='pp-ptag'){const ap=b.dataset.a;F(ap?'تعديل وسم السعر':'إضافة وسم سعر',[{k:'app',l:'الوسم (تطبيق التوصيل)',t:'sel',req:1,o:()=>S.apps.filter(x=>!x.deleted).map(x=>[x.id,x.name])},{k:'price',l:'السعر (ر.س)',t:'num',req:1}],ap?{app:ap,price:p.ptags[ap]}:{},v=>{p.ptags=p.ptags||{};if(ap&&ap!==v.app)delete p.ptags[ap];p.ptags[v.app]=+v.price||0;save(p)});
+   if(ap){const fb=$('#frm .btns');fb&&fb.insertAdjacentHTML('afterbegin',`<button type="button" class="link danger" id="ptag-del">حذف</button>`);$('#ptag-del').onclick=()=>{delete p.ptags[ap];$('#dlg').close();save(p)}}}
+  else if(a==='pp-nutr')F('تعديل القيم الغذائية',[...NUT.map(([k,l,u])=>({k,l:l+' ('+u+')',t:'num'})),{k:'salt',l:'يحتوي على نسبة عالية من الملح',t:'chk'}],{...(p.nutr||{}),cal:(p.nutr||{}).cal??p.cal,salt:!!p.salt},v=>{p.salt=!!v.salt;delete v.salt;p.nutr=v;if(v.cal!==''&&v.cal!=null)p.cal=v.cal;save(p)});
+  }catch(err){toast(String(err.message||err),true)}},true);
+ // التسعير: سعر الفرع ووسم السعر لتطبيقات التوصيل
+ const _po=priceOrder;priceOrder=function(d){const ap=!d.noCharges&&appOf(d.source);
+  return _po({...d,lines:(d.lines||[]).map(l=>{if(l.kind==='combo'||l.price!=null)return l;const p=byId('products',l.pid);if(!p)return l;
+   if(ap&&p.ptags&&p.ptags[ap.id]!=null)return{...l,price:+p.ptags[ap.id],ptag:1};const bp=p.bprice&&p.bprice[d.branch];return bp!=null?{...l,price:+bp}:l})})};
+ // الكاشير: إخفاء غير النشط في الفرع، وتمييز النافذ
+ const _pv=VIEWS.pos;if(_pv)VIEWS.pos=function(){const keep=S.products;const b=cart&&cart.branch||BR;S.products=keep.filter(p=>!(p.offIn||[]).includes(b));try{let h=_pv.apply(this,arguments);return h}finally{S.products=keep}};
+ // إضافات الكاشير: الحد الأدنى والأقصى والمجاني والافتراضي والمستبعد
+ const _ap=addProduct;addProduct=function(pid){const p=byId('products',pid);const b=cart&&cart.branch||BR;if(p&&(p.oos||[]).includes(b))toast('تنبيه: هذا المنتج نافذ من المخزون في هذا الفرع');
+  const mods=(p.mods||[]).map(m=>byId('modifiers',m)).filter(Boolean);if(!mods.length||!p.modset)return _ap(pid);
+  form=null;$('#dlg').innerHTML=`<form id="modfrm"><h2>${esc(p.name)}</h2>${p.priceMethod==='open'?`<label class="lbl">السعر<input id="open-price" type="number" step="any" required value="${esc(p.price||'')}"></label>`:''}${mods.map((m,mi)=>{const d=ms(p,m);return`<fieldset data-mi="${mi}"><legend>${esc(m.name)} <small class="muted">${d.min?'اختر '+d.min+' على الأقل':''}${d.max?' · حتى '+d.max:''}${d.free?' · '+d.free+' مجاناً':''}</small></legend><div class="multi">${m.options.map((o,oi)=>d.excl.includes(oi)?'':`<label class="chk"><input type="checkbox" name="mod" value="${mi}:${oi}"${d.def.includes(oi)?' checked':''}> ${esc(o.name)} ${o.price?'(+'+money(o.price)+')':''}</label>`).join('')}</div></fieldset>`}).join('')}<div class="btns"><button type="submit">إضافة</button><button type="button" class="ghost" data-act="close">إلغاء</button></div></form>`;
+  $('#dlg').showModal();$('#modfrm').onsubmit=e=>{e.preventDefault();const sel=[];
+   for(let mi=0;mi<mods.length;mi++){const m=mods[mi],d=ms(p,m);const ch=[...document.querySelectorAll(`fieldset[data-mi="${mi}"] [name=mod]:checked`)].map(x=>+x.value.split(':')[1]);
+    if(ch.length<d.min){toast(`«${m.name}»: اختر ${d.min} على الأقل`,true);return}if(d.max&&ch.length>d.max){toast(`«${m.name}»: الحد الأقصى ${d.max}`,true);return}
+    ch.map(oi=>({...m.options[oi]})).sort((a,b2)=>(+b2.price||0)-(+a.price||0)).forEach((o,k)=>{if(k>=ch.length-d.free)o.price=0;sel.push(o)})}
+   if(p.priceMethod==='open'){const v=+$('#open-price').value;if(!(v>=0))return;sel.unshift({name:'سعر مفتوح',price:v-(+p.price||0),item:'',qty:0})}cart.lines.push({kind:'product',pid,qty:1,mods:sel});$('#dlg').close();render()}};
+ // حقل الملح في نموذج المنتج
+ const pf=CRUD.products.fields;if(!pf.some(f=>f.k==='salt'))pf.splice(pf.findIndex(f=>f.k==='cal')+1,0,{k:'salt',l:'يحتوي على نسبة عالية من الملح',t:'chk',adv:1});
+}

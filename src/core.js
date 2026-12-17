@@ -20,7 +20,7 @@ function inbound(branch,item,qty,unitCost,type,ref,date){const it=byId('items',i
 
 // ---- recipes and costing ----
 // returns map item->qty consumed for one unit of a product
-function productUsage(pid,mult=1,acc={},otype){const p=byId('products',pid);if(!p)return acc;for(const l of p.recipe||[]){if(otype&&l.on1&&l.on1!==otype)continue;acc[l.item]=(acc[l.item]||0)+l.qty*mult}return acc}
+function productUsage(pid,mult=1,acc={},otype){const p=byId('products',pid);if(!p)return acc;for(const l of p.recipe||[]){if(otype&&(Array.isArray(l.on)?!l.on.includes(otype):(l.on1&&l.on1!==otype)))continue;acc[l.item]=(acc[l.item]||0)+l.qty*mult}return acc}
 function usageCost(acc){let c=0;for(const k in acc){const it=byId('items',k);if(it)c+=it.cost*acc[k]}return r2(c)}
 function productCost(pid){const p=byId('products',pid);if(p&&p.costMethod==='fixed')return r2(+p.fcost||0);return usageCost(productUsage(pid))}
 function taxRate(id,otype){const t=byId('taxes',id);if(t)return (!otype||!(t.on||[]).length||t.on.includes(otype))?+t.rate||0:0;const g=byId('taxgroups',id);return g?(g.taxes||[]).reduce((a,x)=>a+taxRate(x,otype),0):0}
