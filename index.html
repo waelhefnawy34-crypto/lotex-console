@@ -3951,7 +3951,9 @@ function impUnitsDlg(k,id){form=null;const D=$('#dlg');const lf=CRUD[k].fields.f
    const i=S.items.find(x=>!x.deleted&&(x.code===p[0]||x.barcode===p[0]||x.name===p[0]));if(!i){if(!/كود|code/i.test(p[0]))bad.push(p[0]);return}
    let l=r.lines.find(x=>x.item===i.id);if(!l){l=lineDefaults(k,r,i);r.lines.push(l)}cs.forEach((c,j)=>{if(p[j+1]!==undefined&&p[j+1]!=='')l[c.k]=c.t==='num'?(+p[j+1]||0):p[j+1]});n++});
   r.updated=localStamp();persist(k);D.close();toast(`استُورد ${n} سطر`+(bad.length?` · غير معروف: ${bad.slice(0,5).join('، ')}`:''));render()}}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-act=addunits],[data-act=impunits]');if(!b)return;e.preventDefault();(b.dataset.act==='addunits'?addUnitsDlg:impUnitsDlg)(b.dataset.k,b.dataset.id)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act=addunits],[data-act=impunits]');if(!b)return;e.preventDefault();e.stopPropagation();const k=b.dataset.k,id=b.dataset.id,add=b.dataset.act==='addunits';
+ try{(add?addUnitsDlg:impUnitsDlg)(k,id);if(!$('#dlg').open)throw new Error('لم تفتح النافذة')}catch(err){console.error(err);toast('تعذّر فتح نافذة إضافة الوحدات: '+(err.message||err)+' · سيتم فتح التعديل بدلاً منها',true);
+  try{const D=$('#dlg');if(D.open)D.close();editRec(k,id);setTimeout(()=>{const pb=$('#frm [data-act=pickitems]');pb&&pb.click()},50)}catch(x){toast(String(x.message||x),true)}}},true);
 
 /* ===== أيقونات 3D للقائمة الجانبية ===== */
 {const d=document.createElement('div');d.innerHTML=G3;document.body.appendChild(d.firstElementChild)}
