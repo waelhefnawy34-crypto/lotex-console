@@ -1,5 +1,5 @@
 // ===== Lotex core: data model and business rules (no DOM) =====
-const KEYS=['branches','taxes','categories','items','suppliers','products','modifiers','combos','customers','promos','zones','reasons','orders','purchases','transfers','counts','productions','waste','moves','purchasing','qadjust','cadjust','taxgroups','tags','sheets','users','roles','stations','invoices','held','spots','devices','paymethods','charges'];
+const KEYS=['branches','taxes','categories','items','suppliers','products','modifiers','combos','customers','promos','zones','reasons','orders','purchases','transfers','counts','productions','waste','moves','purchasing','qadjust','cadjust','taxgroups','tags','sheets','users','roles','stations','invoices','held','spots','devices','paymethods','charges','apps'];
 let ME='المدير';const OTYPES=['محلي','استلام','توصيل','سيارة'];
 let S=blank();
 function blank(){const o={};KEYS.forEach(k=>o[k]=[]);o.meta={seq:{}};return o}

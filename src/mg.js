@@ -210,3 +210,36 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
  else if(a==='pmmv'){const i=+b.dataset.i,j=i+ +b.dataset.d;const o=ui.pmord;[o[i],o[j]]=[o[j],o[i]];pmSortDlg()}
  else if(a==='pmsave'){ui.pmord.forEach((id,i)=>{const p=byId('paymethods',id);if(p)p.sort=i});persist('paymethods');ui.pmord=null;$('#dlg').close();toast('تم حفظ الترتيب');render()}
  else if(a==='pmclose'){ui.pmord=null;$('#dlg').close()}}catch(err){toast(err.message,1)}});
+
+// ---------- delivery apps (aggregators) ----------
+const APPS0=['جاهز','هنقرستيشن','تويو','ذا شيفز','كيتا','نينجا'];
+const appOf=n=>n&&(S.apps||[]).find(a=>!a.deleted&&(a.name===n||(a.aliases||[]).includes(n)));
+const appPay=n=>{const a=appOf(n);return a&&a.active!==false?(byId('paymethods',a.pay)||{}).name||'':''};
+function srcOpts(b){const base=[['كاشير','كاشير'],['طلب هاتفي','طلب هاتفي']];const l=(S.apps||[]).filter(a=>!a.deleted&&a.active!==false&&(!(a.branches||[]).length||!b||a.branches.includes(b)));return [...base,...l.map(a=>[a.name,a.name])]}
+CRUD.apps={title:'تطبيقات التوصيل',one:'التطبيق',add:'إضافة تطبيق توصيل',soft:1,sortBy:(a,b)=>String(a.code||'').localeCompare(String(b.code||'')),tabs:[['الكل',r=>!r.deleted],['نشط',r=>!r.deleted&&r.active!==false],['غير نشط',r=>!r.deleted&&r.active===false],['محذوف',r=>r.deleted]],
+ cards:r=>{const n=S.orders.filter(o=>appOf(o.source)===r&&o.status==='تم');return `<b>${esc(r.name)}${r.name2?' - '+esc(r.name2):''}</b><span class="cm"><small>العمولة ${pct(+r.comm||0)}${+r.fee?' + '+money(r.fee):''}</small><i class="${r.active===false?'tag bad':'tag ok'}">${r.active===false?'غير نشط':'نشط'}</i></span><small class="muted">${n.length} طلب · ${money(n.reduce((a,o)=>a+o.total,0))}</small>`},
+ cols:[['الاسم',r=>r.name],['الرقم المرجعي',r=>r.code||''],['نسبة العمولة',r=>pct(+r.comm||0)],['طريقة الدفع',r=>nameOf('paymethods',r.pay)||'—'],['الحالة',r=>r.active===false?'غير نشط':'نشط']],
+ fields:[{k:'name',l:'الاسم',req:1,h:'اسم تطبيق التوصيل كما يظهر في مصدر الطلب والتقارير'},{k:'name2',l:'الاسم الثانوي',h:'أدخل الاسم باللغة الثانوية بحسب اختيارك'},{k:'code',l:'الرقم المرجعي',auto:()=>genCode('apps','APP-'),h:'كود مميز للتطبيق'},
+  {k:'comm',l:'نسبة العمولة (%)',t:'num',def:0,h:'نسبة العمولة التي يخصمها التطبيق من قيمة الطلب شاملة الضريبة'},{k:'fee',l:'رسوم ثابتة لكل طلب',t:'num',def:0,h:'مبلغ يخصمه التطبيق عن كل طلب إضافة للعمولة'},
+  {k:'pay',l:'طريقة الدفع',t:'sel',req:1,o:()=>S.paymethods.filter(x=>!x.deleted).map(x=>[x.id,x.name]),h:'تُختار تلقائيًا عند دفع طلبات هذا التطبيق في الكاشير'},
+  {k:'otype',l:'نوع الطلب',t:'sel',def:'توصيل',o:OTO,h:'نوع الطلب الافتراضي لطلبات هذا التطبيق'},{k:'adj',l:'فرق السعر في التطبيق (%)',t:'num',def:0,adv:1,h:'زيادة أسعار المنتجات بهذه النسبة عند البيع عبر التطبيق، مثلاً 15 لتغطية العمولة'},
+  {k:'branches',l:'الفروع (اتركها فارغة لكل الفروع)',t:'multi',o:opts('branches'),adv:1},{k:'store',l:'رقم المتجر في التطبيق',adv:1},{k:'contact',l:'مسؤول الحساب',adv:1},{k:'phone',l:'هاتف الدعم',adv:1},{k:'active',l:'نشط',t:'chk',def:true,adv:1}],
+ flt:()=>[fT('name','الاسم'),fT('code','الرقم المرجعي'),fS('pay','طريقة الدفع',()=>S.paymethods.map(x=>[x.id,x.name])),fS('branches','الفرع',opts('branches'),r=>r.branches||[]),fY('active','نشط',r=>r.active!==false),DEL]};
+{const g=NAV.find(x=>x[0]==='الإدارة');g[1].splice(g[1].findIndex(x=>x[0]==='manage'),0,['apps','تطبيقات التوصيل']);}
+MORE.splice(1,0,['apps','تطبيقات التوصيل']);
+PGROUPS.find(g=>g[0]==='صلاحيات الإدارة')[1].push(['a.apps','إدارة تطبيقات التوصيل',['apps']]);PGR['a.apps']=['apps'];
+// app price difference (not for imported orders, which carry their real prices)
+const _price2=priceOrder;
+priceOrder=function(d){const a=!d.noCharges&&appOf(d.source);const adj=a&&a.active!==false?+a.adj||0:0;if(!adj)return _price2(d);const f=1+adj/100;
+ return _price2({...d,lines:d.lines.map(l=>{const src=l.kind==='combo'?byId('combos',l.pid):byId('products',l.pid);return{...l,price:r2((l.price!=null?+l.price:src?+src.price:0)*f),mods:(l.mods||[]).map(m=>({...m,price:r2((+m.price||0)*f)}))}})})};
+document.addEventListener('change',e=>{if(e.target.id!=='c-source')return;const a=appOf(e.target.value);if(a){cart.type=a.otype||'توصيل';render()}});
+function appReport(list,ok){const m={};for(const o of list){const a=appOf(o.source);if(!a)continue;const x=m[a.id]||(m[a.id]={a,n:0,gross:0,net:0,tax:0,ret:0,rn:0});if(o.status==='مرتجع'){x.ret+=o.total;x.rn++;continue}x.n++;x.gross+=o.total;x.net+=o.total-o.tax;x.tax+=o.tax}
+ const rows=Object.values(m).map(x=>({...x,comm:r2(x.gross*(+x.a.comm||0)/100+(+x.a.fee||0)*x.n)})).sort((a,b)=>b.gross-a.gross);const S_=(f)=>rows.reduce((s,r)=>s+f(r),0);const all=ok.reduce((s,o)=>s+o.total,0)||1;
+ return{kp:[['مبيعات التطبيقات',money(S_(r=>r.gross))],['طلبات التطبيقات',num(S_(r=>r.n))],['العمولات',money(S_(r=>r.comm))],['الصافي بعد العمولة',money(S_(r=>r.gross-r.comm))],['حصة التطبيقات من المبيعات',pct(S_(r=>r.gross)/all*100)]],
+  body:table(['التطبيق','عدد الطلبات','المبيعات شاملة الضريبة','صافي المبيعات','الضرائب','متوسط الطلب','نسبة العمولة','العمولة','الصافي بعد العمولة','المرتجعات','عدد المرتجعات'],
+   rows.map(r=>[r.a.name,r.n,money(r.gross),money(r.net),money(r.tax),money(r.n?r.gross/r.n:0),pct(+r.a.comm||0),money(r.comm),money(r.gross-r.comm),money(r.ret),r.rn]),
+   ['الإجمالي',S_(r=>r.n),money(S_(r=>r.gross)),money(S_(r=>r.net)),money(S_(r=>r.tax)),'','',money(S_(r=>r.comm)),money(S_(r=>r.gross-r.comm)),money(S_(r=>r.ret)),S_(r=>r.rn)])}}
+function ensureApps(){if(!S.branches.length||S.apps.length)return;const pm=S.paymethods.find(p=>p.name==='تطبيق التوصيل')||S.paymethods.find(p=>p.type==='أخرى');
+ const extra=[...new Set(S.orders.map(o=>o.source).filter(s=>s&&s!=='كاشير'&&s!=='طلب هاتفي'&&!APPS0.includes(s)))];
+ [...APPS0,...extra].forEach((n,i)=>S.apps.push({id:uid(),name:n,code:'APP-'+String(i+1).padStart(4,'0'),comm:0,fee:0,pay:pm?pm.id:'',otype:'توصيل',adj:0,branches:[],active:true,created:localStamp()}));persist('apps')}
+const _render2=render;render=function(){if(S.branches.length&&S.paymethods.length)ensureApps();return _render2()};
