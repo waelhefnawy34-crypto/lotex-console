@@ -1197,3 +1197,15 @@ if(!KEYS.includes('shifts'))KEYS.push('shifts');
  document.addEventListener('click',e=>{const b=e.target.closest('[data-act=fxtpl]');if(!b)return;e.preventDefault();e.stopPropagation();dlTpl(b.dataset.t)},true);
  document.addEventListener('change',e=>{const t=e.target;if(!t.classList||!t.classList.contains('fxin'))return;const fs=[...t.files];t.value='';if(!fs.length)return;preview(fs,t.dataset.t||null).catch(err=>toast(String(err.message||err),true))},true);
  window.__fxImp={run,detect,TY};}
+
+/* ===== الجوال: فتح وإغلاق القائمة الجانبية ===== */
+{const mq=()=>matchMedia('(max-width:900px)').matches;const set=v=>document.body.classList.toggle('navon',v);
+ document.addEventListener('click',e=>{if(e.target.closest('#mbtn')){e.preventDefault();set(!document.body.classList.contains('navon'));return}
+  if(e.target.closest('#mback'))return set(false);if(mq()&&e.target.closest('.app>aside a[href^="#"]'))setTimeout(()=>set(false),60)},true);
+ addEventListener('hashchange',()=>{if(mq())set(false)});addEventListener('keydown',e=>{if(e.key==='Escape')set(false)});
+ let x0=null;addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});addEventListener('touchend',e=>{if(x0==null||!mq())return;const dx=e.changedTouches[0].clientX-x0;if(document.body.classList.contains('navon')&&dx>70)set(false);x0=null},{passive:true});}
+/* ===== الجوال: شريط السلة العائم في الكاشير ===== */
+{const _r=render;render=function(){const x=_r.apply(this,arguments);try{let f=document.getElementById('pxfab');const k=document.querySelector('#main .pxk');const n=typeof cart!=='undefined'&&cart&&cart.lines?cart.lines.reduce((a,l)=>a+(+l.qty||0),0):0;
+  if(!k||!n||!matchMedia('(max-width:1180px)').matches){if(f)f.remove();return x}
+  const t=(k.querySelector('.pxtot b')||{}).textContent||'';if(!f){f=document.createElement('button');f.id='pxfab';f.type='button';f.onclick=()=>document.querySelector('#main .pxk')?.scrollIntoView({behavior:'smooth',block:'start'});document.body.appendChild(f)}
+  f.innerHTML=`<span class="c">${n}</span><span>عرض الطلب</span><b>${esc(t)}</b>`}catch(e){}return x}}
