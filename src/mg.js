@@ -1275,3 +1275,29 @@ if(!KEYS.includes('shifts'))KEYS.push('shifts');
     else{t.checked=false;toast(p==='denied'?'الإشعارات محظورة من المتصفح: فعّلها من إعدادات الموقع':'لم يتم السماح بالإشعارات')}}
    else{SV('lotex.npush',false);toast('أُوقفت إشعارات الجهاز')}const m=$('#hbell-m');m.innerHTML=panel();m.hidden=false}});
 }
+
+/* ===== طباعة الفاتورة على الجوال (آيفون من الشاشة الرئيسية لا يدعم window.print) ===== */
+{const IOSPWA=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches&&/iP(hone|ad|od)|Macintosh/.test(navigator.userAgent)&&'ontouchend' in document;
+ const touch=()=>matchMedia('(pointer:coarse)').matches;
+ const rcPng=async el=>{const R=el.getBoundingClientRect(),P=14,k=3;const W=Math.ceil(R.width)+P*2,H=Math.ceil(R.height)+P*2;const c=document.createElement('canvas');c.width=W*k;c.height=H*k;const x=c.getContext('2d');x.scale(k,k);x.fillStyle='#fff';x.fillRect(0,0,W,H);const ox=R.left-P,oy=R.top-P;
+  for(const e of el.querySelectorAll('*')){if(e.closest('svg'))continue;const cs=getComputedStyle(e),r=e.getBoundingClientRect();for(const[s,yy]of[['Top',r.top],['Bottom',r.bottom]]){const w=parseFloat(cs['border'+s+'Width']);const st=cs['border'+s+'Style'];if(w>0&&st!=='none'&&st!=='hidden'){x.strokeStyle=cs['border'+s+'Color'];x.lineWidth=w;x.setLineDash(st==='dashed'?[4,3]:st==='dotted'?[1,2]:[]);x.beginPath();x.moveTo(r.left-ox,yy-oy);x.lineTo(r.right-ox,yy-oy);x.stroke()}}}
+  x.setLineDash([]);x.textBaseline='middle';x.textAlign='center';const rg=document.createRange();const tw=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n;
+  while(n=tw.nextNode()){const t=n.nodeValue;if(!t.trim())continue;const p=n.parentElement;if(!p||p.closest('svg'))continue;const cs=getComputedStyle(p);if(cs.visibility==='hidden'||cs.display==='none')continue;x.font=`${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;x.fillStyle=cs.color;try{x.direction=cs.direction}catch(e){}
+   const re=/\S+/g;let m;while(m=re.exec(t)){rg.setStart(n,m.index);rg.setEnd(n,m.index+m[0].length);const rr=rg.getBoundingClientRect();if(!rr.width)continue;x.fillText(m[0],rr.left-ox+rr.width/2,rr.top-oy+rr.height/2)}}
+  for(const s of el.querySelectorAll('svg')){const r=s.getBoundingClientRect();if(!r.width)continue;const cl=s.cloneNode(true);cl.setAttribute('xmlns','http://www.w3.org/2000/svg');cl.setAttribute('width',r.width);cl.setAttribute('height',r.height);const im=new Image();await new Promise(res=>{im.onload=res;im.onerror=res;im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(cl))});try{x.drawImage(im,r.left-ox,r.top-oy,r.width,r.height)}catch(e){}}
+  return new Promise(res=>c.toBlob(res,'image/png'))};
+ window.__rcPng=rcPng;
+ const sysPrint=html=>{let el=document.getElementById('rcpt');if(!el){el=document.createElement('div');el.id='rcpt';document.body.appendChild(el)}el.innerHTML=html;document.body.classList.add('printing');
+  const done=()=>{document.body.classList.remove('printing');removeEventListener('afterprint',done)};addEventListener('afterprint',done);window.print();setTimeout(done,touch()?60000:1500)};
+ const preview=html=>{document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch(e){}});let d=document.getElementById('rcdlg');if(!d){d=document.createElement('dialog');d.id='rcdlg';d.className='md';document.body.appendChild(d)}
+  const ios=IOSPWA();d.innerHTML=`<h2 style="padding:14px 16px 0;margin:0">معاينة الفاتورة</h2><div class="rcwrap"><div id="rcbox">${html}</div></div>
+  <div class="rcbtns">${ios?'':'<button type="button" data-rc="print">طباعة</button>'}<button type="button" class="${ios?'':'ghost'}" data-rc="share" disabled>مشاركة / طباعة كصورة</button><button type="button" class="ghost" data-rc="x">إغلاق</button></div>
+  ${ios?'<p class="muted rcnote">من زر المشاركة اختار "طباعة" أو أرسلها واتساب أو احفظها في الصور.</p>':''}`;
+  d.showModal();let blob=null;const sb=d.querySelector('[data-rc=share]');setTimeout(async()=>{try{blob=await rcPng(d.querySelector('#rcbox .rc')||d.querySelector('#rcbox'))}catch(e){console.error(e)}if(blob)sb.disabled=false},120);
+  d.onclick=async e=>{const b=e.target.closest('[data-rc]');if(!b)return;const a=b.dataset.rc;if(a==='x'){d.close();return}
+   if(a==='print'){d.close();sysPrint(html);return}
+   if(a==='share'&&blob){const ref=(html.match(/(INV|CN|OR)-\d+/)||['فاتورة'])[0];const f=new File([blob],'lotex-'+ref+'.png',{type:'image/png'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'فاتورة '+ref})}catch(err){}}
+    else{const u=URL.createObjectURL(blob);d.querySelector('.rcwrap').innerHTML=`<img src="${u}" alt="الفاتورة" style="width:100%;max-width:320px;display:block;margin:auto">`;toast('اضغط مطولاً على الصورة لحفظها أو مشاركتها')}}}};
+ printHtml=function(html){if(touch()||IOSPWA())preview(html);else{document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch(e){}});sysPrint(html)}};
+}
