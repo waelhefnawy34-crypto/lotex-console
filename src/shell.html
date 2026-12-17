@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--bg:#fff;--soft:#f7f8fa;--card:#fff;--ink:#1d2433;--mute:#6b7385;--line:#e6e8ee;--g:#0b5d4b;--g2:#0b5d4b;--tint:#e9f5f1;--lime:#e9f5f1;--coral:#e5483a;--ok:#0f8a5f;--btn:#0b5d4b;--amber:#b7791f}
+:root{color-scheme:light;--bg:#fff;--soft:#f7f8fa;--card:#fff;--ink:#1d2433;--mute:#6b7385;--line:#e6e8ee;--g:#0b5d4b;--g2:var(--g);--tint:color-mix(in srgb,var(--g) 10%,#fff);--lime:var(--tint);--coral:#e5483a;--ok:#0f8a5f;--btn:var(--g);--amber:#b7791f}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "IBM Plex Sans Arabic",Tahoma,system-ui,sans-serif;overflow-x:clip}
 .app{display:grid;grid-template-columns:256px minmax(0,1fr);min-height:100vh}
@@ -86,7 +86,7 @@ dialog .grid .full,dialog .grid fieldset{grid-column:1/-1}dialog:not(.advon) .ad
 .tip{position:relative;display:inline-flex;color:var(--mute);cursor:help}.tip svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2}
 .tip:hover::after,.tip:focus::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);inset-inline-start:-8px;width:max-content;max-width:240px;white-space:normal;background:#1d2433;color:#fff;font-size:12px;font-weight:400;line-height:1.5;padding:6px 10px;border-radius:6px;z-index:9}
 .ig{display:flex;gap:8px}.ig input{flex:1}.ig button{flex:none}
-.hint{padding:24px;text-align:center;color:var(--mute);font-size:14px;line-height:1.7}.chips0{display:flex;flex-wrap:wrap;gap:8px}
+.sw{display:flex;flex-wrap:wrap;gap:8px}.swb{background:#fff;color:var(--ink);border:1px solid var(--line);gap:8px}.swb i{width:18px;height:18px;border-radius:50%;display:inline-block}.swb.on{border-color:var(--g);box-shadow:0 0 0 2px var(--tint)}.hint{padding:24px;text-align:center;color:var(--mute);font-size:14px;line-height:1.7}.chips0{display:flex;flex-wrap:wrap;gap:8px}
 dialog::backdrop{background:#1d243366}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:14px}.grid label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mute)}
 label.chk{flex-direction:row!important;align-items:center;gap:8px;font-size:14px;color:var(--ink)!important}label.chk input{width:18px;min-height:18px;accent-color:var(--g)}
