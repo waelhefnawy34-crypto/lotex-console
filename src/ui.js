@@ -278,7 +278,7 @@ const TYPE={opening:'رصيد افتتاحي','supplier-return':'مرتجع لل
 // ---------- unified list shell: tabs + filter button + import/export ----------
 const FUN='<path d="M3 4h18l-7 8v6l-4 2v-8z"/>',CLOUD='<path d="M17.5 19H7a5 5 0 1 1 1-9.9A6 6 0 0 1 19.6 11 4 4 0 0 1 17.5 19z"/>';
 ui.flt=ui.flt||{};ui.sel={};
-function ioMenu(items){return `<details class="dd"><summary class="btn ghost">${svg(CLOUD)} استيراد / تصدير ${svg(CHEV,'chev')}</summary><div class="menu">${items.map(([a,l,k])=>`<button class="ghost" data-act="${a}" data-k="${k||''}">${l}</button>`).join('')}</div></details>`}
+function ioMenu(items){const L=items.some(x=>x[0]==='import')?'استيراد / تصدير':'تصدير';return `<details class="dd"><summary class="btn ghost">${svg(CLOUD)} ${L} ${svg(CHEV,'chev')}</summary><div class="menu">${items.map(([a,l,k])=>`<button class="ghost" data-act="${a}" data-k="${k||''}">${l}</button>`).join('')}</div></details>`}
 function pageHead(title,btns){return `<div class="head"><h1>${title}</h1><div class="btns">${btns}</div></div>`}
 function fval(d,v){if(d.t==='sel'){const m=d.o().find(([x])=>x===v);return m?m[1]:v}if(d.t==='yn')return v==='1'?'نعم':'لا';return v}
 function listCard(k,tabs,ti,defs,body){const F=ui.flt[k]||{};const act=defs.filter(d=>F[d.k]!==undefined&&F[d.k]!=='');
