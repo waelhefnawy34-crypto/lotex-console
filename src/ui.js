@@ -57,7 +57,7 @@ const stockValue=b=>r2(S.items.reduce((a,i)=>a+Math.max(0,stock(i.id,b))*i.cost,
 
 // ---------- CRUD configs ----------
 const DRAFT=r=>r.status==='مسودة';
-const STC={'جاهزة للربط':'tag ok','مسودة':'tag','معلق':'tag','مؤكد':'tag ok','مقبول':'tag ok','مغلق':'tag ok','مستلم':'tag ok','مكتمل':'tag ok','مرفوض':'tag bad','تم':'tag ok','مرتجع':'tag bad','نشط':'tag ok','غير نشط':'tag'};
+const STC={'جاهزة للربط':'tag ok','مرسل':'tag','مسودة':'tag','معلق':'tag','مؤكد':'tag ok','مقبول':'tag ok','مغلق':'tag ok','مستلم':'tag ok','مكتمل':'tag ok','مرفوض':'tag bad','تم':'tag ok','مرتجع':'tag bad','نشط':'tag ok','غير نشط':'tag'};
 const stc=r=>STC[r.status]||'tag';
 const brName=id=>{const b=byId('branches',id);return b?b.name+(b.code?' ('+b.code+')':''):''};
 const OTO=()=>OTYPES.map(x=>[x,x]);

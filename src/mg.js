@@ -410,9 +410,9 @@ function lineDefaults(k,r,i){const c=CRUD[k];const lf=c.fields.find(f=>f.k==='li
 function addLinesTo(k,id,items){const r=byId(k,id);const have=new Set(r.lines.map(l=>l.item));let n=0;
  items.forEach(i=>{if(have.has(i.id))return;have.add(i.id);r.lines.push(lineDefaults(k,r,i));n++});r.updated=localStamp();persist(k);return n}
 function addUnitsDlg(k,id,o={}){if(!o.D)form=null;const D=o.D||$('#dlg');let mode='items';const sel=new Set();let q='',open=false;
- const inDoc=o.ex||new Set(((byId(k,id)||{}).lines||[]).map(l=>l.item));const its=()=>S.items.filter(i=>!i.deleted&&!inDoc.has(i.id));const lbl=i=>i.name+(i.code?' ('+i.code+')':'');
+ const inDoc=o.ex||new Set(((byId(k,id)||{}).lines||[]).map(l=>l.item));const its=()=>S.items.filter(i=>!i.deleted&&!inDoc.has(i.id)&&(k!=='productions'||(i.recipe||[]).length));const lbl=i=>i.name+(i.code?' ('+i.code+')':'');
  const ddHtml=()=>{const L=its().filter(i=>!sel.has(i.id)).filter(i=>!q||[i.name,i.name2,i.code,i.barcode].some(x=>String(x||'').toLowerCase().includes(q)));
-  return L.slice(0,200).map(i=>`<div class="cbo${sel.has(i.id)?' on':''}" data-pk="${i.id}">${esc(lbl(i))}</div>`).join('')||'<div class="muted" style="padding:10px">لا توجد نتائج</div>'};
+  return L.slice(0,200).map(i=>`<div class="cbo${sel.has(i.id)?' on':''}" data-pk="${i.id}">${esc(lbl(i))}</div>`).join('')||`<div class="muted" style="padding:10px">${k==='productions'&&!q?'لا توجد مواد مصنعة لها مكونات. أضف المكونات من صفحة المادة أولاً':'لا توجد نتائج'}</div>`};
  const chips=()=>sel.size?[...sel].map(x=>{const i=byId('items',x);return i?`<span class="chipx">${esc(lbl(i))}<button type="button" data-rm="${x}" aria-label="إزالة">×</button></span>`:''}).join(''):'<span class="ph">اختر</span>';
  const place=()=>{const b=$('#au-box'),d=$('#au-dd');if(!b||!d)return;const r=b.getBoundingClientRect();d.style.top=(r.bottom+4)+'px';d.style.left=r.left+'px';d.style.width=r.width+'px'};
  const openDD=()=>{open=true;let d=$('#au-dd');if(!d){d=document.createElement('div');d.id='au-dd';d.className='cbx-dd';D.appendChild(d)}
@@ -580,7 +580,7 @@ document.addEventListener('change',e=>{if(e.target.matches&&e.target.matches('.u
 // الإنتاج: مستند بعدة مواد (مسودة → إرسال) ويولّد مستند استهلاك من الإنتاج PC-
 {const PR=CRUD.productions;const isP=r=>(r.type||'إنتاج')==='إنتاج';
  const recOk=it=>(it.recipe||[]).length;
- const itemsWithRec=()=>{const a=S.items.filter(i=>!i.deleted);return[...a.filter(recOk).map(i=>[i.id,i.name]),...a.filter(i=>!recOk(i)).map(i=>[i.id,i.name+' · بدون مكونات'])]};
+ const itemsWithRec=()=>S.items.filter(i=>!i.deleted&&recOk(i)).map(i=>[i.id,i.name]);
  delete PR.ro;delete PR.createFields;delete PR.create;
  Object.assign(PR,{add:'إنتاج جديد',cf:['branch'],editable:r=>isP(r)&&r.status==='مسودة',delIf:r=>r.status==='مسودة',ref:null,
   tabs:[['الكل',r=>1],['إنتاج',r=>isP(r)],['إستهلاك',r=>r.type==='استهلاك من الإنتاج'||r.type==='إستهلاك'],['هدر',r=>r.type==='هدر']],
@@ -768,3 +768,39 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act=hedit]
  // حقل الملح في نموذج المنتج
  const pf=CRUD.products.fields;if(!pf.some(f=>f.k==='salt'))pf.splice(pf.findIndex(f=>f.k==='cal')+1,0,{k:'salt',l:'يحتوي على نسبة عالية من الملح',t:'chk',adv:1});
 }
+
+/* ===== دورة طلب التحويل: الطلب ← تجهيز أمين المخزن (الكمية المرسلة/لا يوجد) ← إرسال ← استلام الفرع الطالب ===== */
+{const C=CRUD.transfers;const sq=l=>l.sent!=null?+l.sent:+l.qty||0;
+ const mig=()=>{for(const t of S.transfers||[])if(t.status==='معلق'&&t.sent&&!t.v2){t.status='مرسل';t.v2=1}};
+ window.reqTransfer=id=>{const t=byId('transfers',id);if(!t||t.status!=='مسودة')throw new Error('الطلب ليس مسودة');if(t.from===t.to)throw new Error('اختر مستودعًا ووجهة مختلفين');if(!t.lines.length)throw new Error('أضف مواد للطلب');
+  if(!t.ref)t.ref=nextRef('TO');t.v2=1;t.status='معلق';t.returned=false;t.requested=localStamp();t.requestedBy=ME;t.lines.forEach(l=>{if(l.sent==null)l.sent=+l.qty||0});t.updated=t.requested;return t};
+ window.issueTransfer=id=>{const t=byId('transfers',id);if(!t||t.status!=='معلق')throw new Error('الطلب ليس معلقًا');const L=t.lines.filter(l=>sq(l)>0);if(!L.length)throw new Error('كل الكميات المرسلة صفر. استخدم «إرجاع طلب التحويل» بدلاً من الإرسال');
+  t.date=localDate();for(const l of L)move(t.from,l.item,-sq(l),'transfer-out',t.ref);t.status='مرسل';t.sent=localStamp();t.sentBy=ME;t.updated=t.sent;return t};
+ window.returnTransferReq=id=>{const t=byId('transfers',id);if(!t||t.status!=='معلق')throw new Error('الطلب ليس معلقًا');t.status='مسودة';t.returned=true;t.returnedBy=ME;t.returnedAt=localStamp();t.updated=t.returnedAt;return t};
+ window.receiveTransfer=id=>{const t=byId('transfers',id);if(!t||t.status!=='مرسل')throw new Error('التحويل لم يُرسل بعد');for(const l of t.lines)if(sq(l)>0)move(t.to,l.item,sq(l),'transfer-in',t.ref);t.status='مغلق';t.done=localStamp();t.acceptedBy=ME;t.updated=t.done;return t};
+ window.rejectTransfer2=id=>{const t=byId('transfers',id);if(!t||t.status!=='مرسل')throw new Error('التحويل لم يُرسل بعد');for(const l of t.lines)if(sq(l)>0)move(t.from,l.item,sq(l),'transfer-back',t.ref);t.status='مرفوض';t.done=localStamp();t.rejectedBy=ME;t.updated=t.done;return t};
+ C.tabs=[['الكل',r=>1],['مسودة',r=>r.status==='مسودة'],['معلق',r=>r.status==='معلق'],['مرسل',r=>r.status==='مرسل'],['مُرجع للتعديل',r=>r.status==='مسودة'&&r.returned],['مرفوض',r=>r.status==='مرفوض'],['مغلق',r=>['مغلق','مكتمل','مقبول'].includes(r.status)]];
+ const ac=(l,show,run,msg)=>({l,show,run,msg});
+ C.actions=[ac('إرسال الطلب',r=>r.status==='مسودة',id=>reqTransfer(id),'أُرسل الطلب إلى المستودع وينتظر التجهيز'),
+  ac('إرسال التحويل',r=>r.status==='معلق',id=>issueTransfer(id),'أُرسل التحويل للفرع الطالب وخُصمت الكميات المرسلة من المستودع'),
+  ac('إرجاع طلب التحويل',r=>r.status==='معلق',id=>returnTransferReq(id),'أُرجع الطلب للفرع الطالب للتعديل'),
+  ac('استلام',r=>r.status==='مرسل',id=>receiveTransfer(id),'تم الاستلام وأُضيفت الكميات للفرع'),
+  ac('رفض',r=>r.status==='مرسل',id=>rejectTransfer2(id),'رُفض التحويل وأُعيدت الكميات للمستودع'),
+  ac('إغلاق',r=>r.status==='مقبول',id=>closeTransfer(id),'أُغلق التحويل')];
+ C.doc=r=>{const pend=r.status==='معلق';const done=!['مسودة','معلق'].includes(r.status);
+  const info=[['المستودع',brName(r.from)],['الوجهة (الفرع الطالب)',brName(r.to)],['تاريخ العمل',r.status==='مسودة'?'':r.date],['المنشئ',r.createdBy],['وقت الطلب',r.requested],['المرسل',r.sentBy],['وقت الإرسال',r.sent],['المستلم',r.acceptedBy||r.rejectedBy],['وقت الاستلام',r.done],...(r.returned?[['أُرجع للتعديل بواسطة',r.returnedBy+' · '+r.returnedAt]]:[]),['تم الإنشاء في',r.created],['عدد الاصناف',r.lines.length],['ملاحظات',r.notes]];
+  const cost=l=>(byId('items',l.item)||{}).cost||0;
+  return{info,warn:r.returned&&r.status==='مسودة'?'أُرجع هذا الطلب من المستودع للتعديل. راجع الكميات والملاحظات ثم أعد إرسال الطلب':pend&&r.lines.some(l=>sq(l)>stock(l.item,r.from))?'الكمية المرسلة أكثر من المتوفر في المستودع لبعض المواد':'',
+   head:['الاسم','كود التعريف','الكمية المطلوبة','الكمية المرسلة','الملاحظة','الكمية المتوفرة','تكلفة الوحدة','إجمالي التكلفة'],
+   rows:r.lines.map(l=>[nameOf('items',l.item),iCode(l.item),qTxt(l.item,+l.qty||0),r.status==='مسودة'&&l.sent==null?'—':qTxt(l.item,sq(l)),l.note||(sq(l)===0&&r.status!=='مسودة'?'لا يوجد':'—'),num(stock(l.item,r.from)),money(cost(l)),money(cost(l)*(r.status==='مسودة'?+l.qty||0:sq(l)))])}};
+ function sentDlg(id){form=null;const r=byId('transfers',id);const D=$('#dlg');
+  D.innerHTML=`<div><h2>تعديل الكميات المرسلة</h2><p class="muted">عدّل الكمية المرسلة لكل مادة. لو المادة غير موجودة اكتب صفر واكتب «لا يوجد» في الملاحظة.</p><div class="qcl">${r.lines.map((l,i)=>{const it=byId('items',l.item)||{};return`<div class="qcc"><h4>${esc(it.name||'')} (${esc(it.code||'')})</h4><div class="muted">المطلوب: ${qTxt(l.item,+l.qty||0)} · المتوفر في المستودع: ${num(stock(l.item,r.from))}</div><div class="grid">
+   <label>الكمية المرسلة (${esc(iUnit(l.item))}) <b class="req">*</b><input type="number" step="any" min="0" id="sx-q${i}" value="${sq(l)}"></label><label>الملاحظة<div style="display:flex;gap:6px"><input id="sx-n${i}" value="${esc(l.note||'')}" placeholder="مثال: لا يوجد"><button type="button" class="sm ghost" data-nx="${i}">لا يوجد</button></div></label></div></div>`}).join('')}</div>
+   <div class="btns"><button type="button" id="sx-go">حفظ</button><button type="button" class="ghost" data-act="close">إغلاق</button></div></div>`;dlgSize('md');D.showModal();
+  D.querySelectorAll('[data-nx]').forEach(b=>b.onclick=()=>{const i=b.dataset.nx;$('#sx-q'+i).value=0;$('#sx-n'+i).value='لا يوجد'});
+  $('#sx-go').onclick=()=>{for(let i=0;i<r.lines.length;i++)if(!(+$('#sx-q'+i).value>=0)){toast('أدخل الكمية المرسلة لكل مادة',true);return}
+   r.lines.forEach((l,i)=>{l.sent=+$('#sx-q'+i).value||0;l.note=$('#sx-n'+i).value.trim();if(l.sent===0&&!l.note)l.note='لا يوجد'});r.updated=localStamp();persist('transfers');D.close();toast('تم حفظ الكميات المرسلة');render()}}
+ {const _dv=docView;docView=function(k,id){let h=_dv(k,id);if(k!=='transfers')return h;const r=byId('transfers',id);if(r&&r.status==='معلق')h=h.replace(/(<h3 class="lth">مواد المخزون<\/h3><div class="btns">)/,`$1<button class="sm" data-act="sentq" data-id="${id}">تعديل الكميات المرسلة</button>`);return h}}
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-act=sentq]');if(!b)return;e.preventDefault();e.stopPropagation();try{sentDlg(b.dataset.id)}catch(err){toast(String(err.message||err),true)}},true);
+ const X=CRUD.xfers;const T=r=>S.transfers.find(t=>t.ref===r.moveRef)||{};const si=X.cols.findIndex(c=>c[0]==='الحالة');if(si>=0)X.cols[si]=['الحالة',r=>r.moveType==='transfer-out'&&T(r).status==='مرسل'?'معلق':'مغلق',stc];
+ const _r=render;render=function(){try{mig()}catch(e){}return _r.apply(this,arguments)};}
