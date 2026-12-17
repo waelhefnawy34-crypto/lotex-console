@@ -44,4 +44,5 @@ var SBX=window.LOTEX_SB?(()=>{const CFG='lotex.sb';let sb=null,user=null,saved={
  async function boot(){const c=cfg();if(sessionStorage.getItem('lotex.forcesetup')){sessionStorage.removeItem('lotex.forcesetup');return setup()}if(!c.url||!c.key)return setup();if(!window.supabase){gate('<h2>تعذّر تحميل مكتبة الاتصال</h2><p>تأكد من اتصال الإنترنت ثم أعد فتح الصفحة.</p>');return}
   sb=window.supabase.createClient(c.url,c.key);const {data}=await sb.auth.getSession();if(data.session){user=data.session.user;start()}else login()}
  async function logout(){await sb.auth.signOut();user=null;OWN=null;member=false;lastTs='';try{localStorage.removeItem('lotex.user')}catch(e){}S=blank();try{localStorage.removeItem(LS)}catch(e){}login()}
- return{boot,flush,logout,pull,email:()=>user&&user.email,member:()=>member,membersMissing:()=>memMissing,syncMembers}})():null;
+ async function changePassword(pw){const r=await sb.auth.updateUser({password:pw});if(r.error)throw r.error}
+ return{boot,flush,logout,pull,changePassword,email:()=>user&&user.email,member:()=>member,membersMissing:()=>memMissing,syncMembers}})():null;

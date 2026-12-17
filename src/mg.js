@@ -624,7 +624,7 @@ const closeH=()=>document.querySelectorAll('.hmenu').forEach(m=>m.hidden=true);
 document.addEventListener('click',e=>{const g=e.target.closest('#hgrid'),u=e.target.closest('#huser');
  if(g){const m=$('#hgrid-m');const o=m.hidden;closeH();if(o){m.innerHTML=`<div class="qg">${QUICK.filter(([k])=>typeof canPage!=='function'||canPage(k)).map(([k,l,i])=>`<a href="#${k}" class="qt">${ic3(i,34)}<span>${l}</span></a>`).join('')}</div>`;m.hidden=false}return}
  if(u){const m=$('#huser-m');const o=m.hidden;closeH();if(o){const cu=typeof curUser==='function'?curUser():null;
-  m.innerHTML=`<div class="um"><b>${esc(ME||'')}</b><small>${esc(cu?nameOf('roles',cu.role)||(cu.owner?'المالك':''):'')}${SBX&&SBX.email()?' · '+esc(SBX.email()):''}</small></div><button class="mi" data-act="user">تبديل المستخدم</button><a class="mi" href="#settings">الإعدادات</a><a class="mi" href="#users">المستخدمون</a>${SBX?'<button class="mi danger" data-act="logout">تسجيل الخروج</button>':''}`;m.hidden=false}return}
+  m.innerHTML=`<div class="um"><b>${esc(ME||'')}</b><small>${esc(cu?nameOf('roles',cu.role)||(cu.owner?'المالك':''):'')}${SBX&&SBX.email()?' · '+esc(SBX.email()):''}</small></div><button class="mi" data-act="user">تبديل المستخدم</button><a class="mi" href="#settings">الإعدادات</a><a class="mi" href="#users">المستخدمون</a>${SBX?'<button class="mi" data-act="chpw">تغيير كلمة المرور</button><button class="mi danger" data-act="logout">تسجيل الخروج</button>':''}`;m.hidden=false}return}
  if(!e.target.closest('.hmenu'))closeH();if(e.target.closest('.hmenu a,.hmenu button'))closeH();
  if(!e.target.closest('#gsearch'))$('#gs-d')&&($('#gs-d').hidden=true)});
 document.addEventListener('input',e=>{if(e.target.id!=='gs-q')return;const q=e.target.value.trim().toLowerCase();const D=$('#gs-d');if(!q){D.hidden=true;return}
@@ -1319,3 +1319,12 @@ if(window.LOTEX_VER&&/^https?:/.test(location.protocol)){const chk=async()=>{if(
   if(m&&m[1]>window.LOTEX_VER){const busy=document.querySelector('dialog[open]')||(typeof cart!=='undefined'&&cart.lines&&cart.lines.length);if(!busy){location.reload();return}
    if(!document.getElementById('updbar')){document.body.insertAdjacentHTML('beforeend','<button id="updbar" type="button" onclick="location.reload()">يوجد تحديث جديد للبرنامج · اضغط للتحديث</button>')}}}catch(e){}};
  setTimeout(chk,4000);setInterval(chk,5*60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()})}
+
+/* ===== تغيير كلمة مرور حساب الدخول ===== */
+document.addEventListener('click',e=>{if(!e.target.closest('[data-act=chpw]')||!SBX)return;e.stopPropagation();closeH();
+ const d=$('#dlg');d.innerHTML=`<form id="pwfrm"><h2>تغيير كلمة المرور</h2><div class="grid"><p class="muted" style="grid-column:1/-1">الحساب: <b dir="ltr">${esc(SBX.email()||'')}</b></p>
+ <label style="grid-column:1/-1">كلمة المرور الجديدة<input id="pw1" type="password" dir="ltr" autocomplete="new-password" minlength="6" required></label>
+ <label style="grid-column:1/-1">تأكيد كلمة المرور<input id="pw2" type="password" dir="ltr" autocomplete="new-password" minlength="6" required></label><p id="pwerr" class="warn" style="grid-column:1/-1"></p></div>
+ <div class="btns"><button type="submit">حفظ</button><button type="button" class="ghost" data-act="close">إغلاق</button></div></form>`;dlgSize('sm');d.showModal();setTimeout(()=>$('#pw1').focus(),0);
+ $('#pwfrm').onsubmit=async ev=>{ev.preventDefault();const a=$('#pw1').value,b=$('#pw2').value,er=$('#pwerr');if(a.length<6){er.textContent='كلمة المرور لازم تكون 6 أحرف على الأقل';return}if(a!==b){er.textContent='كلمتا المرور غير متطابقتين';return}
+  er.textContent='جارٍ الحفظ…';try{await SBX.changePassword(a);d.close();toast('تم تغيير كلمة المرور. استخدمها في الدخول القادم')}catch(x){er.textContent='تعذّر التغيير: '+(x.message||x)}}},true);
