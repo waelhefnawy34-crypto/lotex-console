@@ -85,5 +85,6 @@ function fxSync(D){const M=D.m,O=D.o||[];const fx=S.meta.fx||(S.meta.fx={map:{}}
  persist(...ch);return st}
 // The Foodics tab opens Lotex and posts the pulled data here (only from the Foodics console, only for the signed-in owner)
 window.addEventListener('message',async e=>{if(e.origin!=='https://console.foodics.com'||!e.data||e.data.lotexFx!==1)return;const reply=m=>{try{e.source.postMessage({lotexFxAck:1,...m},e.origin)}catch(x){}};
- if(e.data.ping)return reply({ready:!!(S.branches&&S.branches.length),owner:!!(typeof curUser==='function'?(curUser()||{}).owner:true)});
- try{if(typeof curUser==='function'&&!(curUser()||{}).owner)throw new Error('المزامنة لحساب المالك فقط');window.__lxSyncing=1;const st=fxSync(e.data.D);if(typeof render==='function')render();clearTimeout(saveT);await flush();reply({ok:1,st,sync:syncState})}catch(err){reply({error:String(err.message||err)})}finally{window.__lxSyncing=0}});
+ const loaded=()=>!!(S.branches&&S.branches.length)&&(!window.LOTEX_SB||/^متصل/.test(syncState));
+ if(e.data.ping)return reply({ready:loaded(),owner:!!(typeof curUser==='function'?(curUser()||{}).owner:true)});
+ try{if(typeof curUser==='function'&&!(curUser()||{}).owner)throw new Error('المزامنة لحساب المالك فقط');if(!loaded())throw new Error('البرنامج لسه بيحمّل البيانات من السحابة');window.__lxSyncing=1;const st=fxSync(e.data.D);if(typeof render==='function')render();clearTimeout(saveT);await flush();reply({ok:1,st,sync:syncState})}catch(err){reply({error:String(err.message||err)})}finally{window.__lxSyncing=0}});
