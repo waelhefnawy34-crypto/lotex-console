@@ -38,3 +38,51 @@ function importFoodics(D){const M=D.m,O=D.o||[];const keepUsers=S.users.filter(u
  // Foodics ids are long UUIDs repeated in every order line and stock move: swap them for short ids to keep the data small
  const short={};const txt=JSON.stringify(S).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g,u=>short[u]||(short[u]=uid()));S=JSON.parse(txt);
  return{orders:n,skipped,items:items.length,products:prods.length}}
+
+// ===== daily incremental sync from Foodics (same compact format as importFoodics, orders carry their total at [10] and Foodics id at [11]) =====
+// Updates master data in place (matched by Foodics id, then code, then name), adds only orders not seen before,
+// then posts "تسوية فودكس" moves so every branch's stock equals the Foodics stock level.
+function fxSync(D){const M=D.m,O=D.o||[];const fx=S.meta.fx||(S.meta.fx={map:{}});const map=fx.map||(fx.map={});const st={added:0,updated:0,orders:0,skipped:0,adj:0};const ch=new Set(['meta']);
+ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ const up=(k,fid,code,name,obj,pred)=>{let r=map[fid]&&byId(k,map[fid]);const ok=x=>!x.deleted&&(!pred||pred(x));if(!r&&code)r=S[k].find(x=>x.code===code&&ok(x));if(!r&&name)r=S[k].find(x=>x.name===name&&ok(x));
+  if(r){const was=JSON.stringify(r);Object.assign(r,obj);if(JSON.stringify(r)!==was){st.updated++;ch.add(k)}}else{r={id:uid(),created:localStamp(),...obj};S[k].push(r);st.added++;ch.add(k)}map[fid]=r.id;return r};
+ const L=fid=>map[fid]||'';
+ const B=M.branches.map(([id,name,code,wh])=>up('branches',id,code,name,{name,code,warehouse:!!wh}).id);
+ M.taxes.forEach(([id,name,rate,inactive])=>{const on=OTYPES.filter((t,i)=>!(inactive||[]).includes(i+1));up('taxes',id,'',name,{name,rate:+rate,on:on.length===4?[]:on})});
+ M.taxgroups.forEach(([id,name,code,taxes])=>up('taxgroups',id,code,name,{name,code,taxes:taxes.map(L).filter(Boolean)}));
+ M.cats.forEach(([id,name,code])=>up('categories',id,code,name,{name,code},x=>!x.inv));
+ const ic=S.icats?'icats':'categories';M.icats.forEach(([id,name])=>up(ic,id,'',name,ic==='icats'?{name}:{name,code:'',inv:true}));
+ M.suppliers.forEach(([id,name,code,contact,phone,email])=>up('suppliers',id,code,name,{name,code,contact,phone,email}));
+ const lc={};Object.values(M.levels).forEach(rows=>rows.forEach(([ii,q,c])=>{if(ii>=0&&c>0){const x=lc[ii]||(lc[ii]={q:0,v:0});x.q+=Math.max(q,0.0001);x.v+=Math.max(q,0.0001)*c}}));
+ const items=M.items.map(([id,name,sku,barcode,cost,min,su,iu,factor,cm,cat,sups],i)=>{const f=+factor||1;const c=cost?+cost:lc[i]?lc[i].v/lc[i].q:null;const o={name,code:sku,barcode,min:r3((+min||0)*f),sunit:su,unit:iu||su,factor:f,costMethod:cm===1?'fixed':'ops',cat:L(cat),supplier:L((sups||[])[0])};if(c!=null)o.cost=r3(c/f);
+  const r=up('items',id,sku,name,o);if(!r.recipe)r.recipe=[];if(!r.yield)r.yield=1;if(r.cost==null)r.cost=0;return r});
+ const mods=M.modifiers.map(([id,name,code])=>{const m=up('modifiers',id,code,name,{name,code});if(!m.options)m.options=[];return m});
+ const opts=M.options.map(([id,name,sku,price,mod,ings,active])=>{const m=byId('modifiers',L(mod));const recipe=ings.filter(x=>x[0]>=0).map(([ii,q])=>({item:items[ii].id,qty:+q}));const v={name,price:+price,recipe,active:!!active,item:recipe[0]?recipe[0].item:'',qty:recipe[0]?recipe[0].qty:0};
+  if(!m)return v;let o=m.options.find(x=>x.fid===id)||m.options.find(x=>!x.fid&&x.name===name);if(o){if(!same({...o,...v},o)){Object.assign(o,v);ch.add('modifiers')}}else{o={id:uid(),fid:id,...v};m.options.push(o);ch.add('modifiers')}o.fid=id;return o});
+ const prods=M.products.map(([id,name,sku,barcode,price,cat,tax,active,pm,sm,cm,cost,prep,cal,ings,pmods])=>{
+  const recipe=ings.filter(x=>x[0]>=0).map(([ii,q,inact])=>{const on=OTYPES.filter((t,k)=>!(inact||[]).includes(k+1));return{item:items[ii].id,qty:+q,on1:on.length===1?on[0]:''}});
+  const p=up('products',id,sku,name,{name,code:sku,barcode,price:+price,cat:L(cat),tax:L(tax),active:!!active,priceMethod:pm===2?'open':'fixed',sellBy:sm===2?'weight':'unit',costMethod:cm===1?'fixed':'ingredients',fcost:+cost||0,prep:+prep||'',cal:+cal||'',mods:(pmods||[]).map(L).filter(Boolean)});
+  // keep a recipe edited in Lotex (lines with order-type chips) unless Foodics changed the ingredients
+  const key=JSON.stringify(recipe.map(l=>[l.item,l.qty]));if(p.fxr!==key){p.recipe=recipe;p.fxr=key;ch.add('products')}return p});
+ // orders: skip the ones already in Lotex (by Foodics id, or branch+number+time for the first import)
+ const seen=new Set();for(const o of S.orders){if(o.fxid)seen.add(o.fxid);if(o.ext==='foodics')seen.add(o.branch+'|'+o.num+'|'+o.date)}
+ const sorted=O.slice().sort((a,b)=>a[0]<b[0]?-1:1);NOINV=true;GUARD_OFF=(typeof GUARD_OFF==='number'?GUARD_OFF:0)+1;
+ try{for(const o of sorted){const[at,bi,type,src,status,num,guests,lines,pays,disc,tot,fid]=o;const date=fxStamp(at);
+  if(status!==4&&status!==5){st.skipped++;continue}
+  if((fid&&seen.has(fid))||seen.has(B[bi]+'|'+num+'|'+date)){const ex=S.orders.find(x=>x.fxid===fid||(x.ext==='foodics'&&x.branch===B[bi]&&x.num===num&&x.date===date));if(ex&&status===5&&ex.status==='تم'){returnOrder(ex.id,false,'مرتجع من فودكس');ex.returnedBy='فودكس';ch.add('orders');ch.add('moves')}if(ex&&fid&&!ex.fxid){ex.fxid=fid;ch.add('orders')}continue}
+  const ls=lines.filter(l=>l[0]>=0&&l[1]>0).map(([pi,q,price,ret,os])=>({kind:'product',pid:prods[pi].id,qty:q,price,mods:os.filter(x=>x[0]>=0).flatMap(([oi,oq])=>Array(Math.max(1,oq|0)).fill(0).map(()=>{const op=opts[oi];return op.recipe.length>1?{name:op.name,price:op.price,recipe:op.recipe}:{name:op.name,price:op.price,item:op.item,qty:op.qty}}))}));
+  if(!ls.length){st.skipped++;continue}const app=(pays||[]).map(p=>p[0]).find(m=>FX_APPS.includes(m));
+  try{const ord=placeOrder({noCharges:1,branch:B[bi],type:FX_OT[type]||'محلي',source:app||'كاشير',guests,date,lines:ls,discAmt:+disc||0,pay:(pays||[]).length?pays.map(([m,a])=>({method:m||'نقدي',amount:+a})):[{method:'نقدي',amount:0}],kitchen:false,createdBy:'فودكس'});
+   ord.num=num;ord.kds={st:'تم التسليم',t0:new Date(ord.date.replace(' ','T')).getTime()};ord.ext='foodics';if(fid){ord.fxid=fid;seen.add(fid)}if(status===5){returnOrder(ord.id,false,'مرتجع من فودكس');ord.returned=ord.date;ord.returnedBy='فودكس'}st.orders++;ch.add('orders');ch.add('moves')}catch(e){st.skipped++}}
+ }finally{NOINV=false;GUARD_OFF--}
+ // stock: Foodics also records purchases, transfers, waste and counts; post the difference so Lotex shows the same levels
+ if(M.levels&&Object.keys(M.levels).length){const real={};Object.entries(M.levels).forEach(([bi,rows])=>rows.forEach(([ii,q])=>{if(ii>=0)real[B[bi]+'|'+items[ii].id]=(+q||0)*items[ii].factor}));
+  const have={};for(const m of S.moves){const k=m.branch+'|'+m.item;have[k]=(have[k]||0)+m.qty}
+  let ref='';const date=localStamp();const lb=new Set(Object.keys(M.levels).map(bi=>B[bi]));
+  for(const b of lb)for(const it of items){const k=b+'|'+it.id;const d=r3((real[k]||0)-(have[k]||0));if(Math.abs(d)>1e-6){ref=ref||nextRef('FX');S.moves.push({id:uid(),date,branch:b,item:it.id,qty:d,cost:it.cost,type:'fxsync',ref});st.adj++;ch.add('moves')}}}
+ fx.last=localStamp();fx.lastStats=st;fx.lastDay=D.day||'';(fx.log||(fx.log=[])).push({at:fx.last,day:fx.lastDay,...st});if(fx.log.length>60)fx.log.splice(0,fx.log.length-60);
+ persist(...ch);return st}
+// The Foodics tab opens Lotex and posts the pulled data here (only from the Foodics console, only for the signed-in owner)
+window.addEventListener('message',async e=>{if(e.origin!=='https://console.foodics.com'||!e.data||e.data.lotexFx!==1)return;const reply=m=>{try{e.source.postMessage({lotexFxAck:1,...m},e.origin)}catch(x){}};
+ if(e.data.ping)return reply({ready:!!(S.branches&&S.branches.length),owner:!!(typeof curUser==='function'?(curUser()||{}).owner:true)});
+ try{if(typeof curUser==='function'&&!(curUser()||{}).owner)throw new Error('المزامنة لحساب المالك فقط');const st=fxSync(e.data.D);if(typeof render==='function')render();clearTimeout(saveT);await flush();reply({ok:1,st,sync:syncState})}catch(err){reply({error:String(err.message||err)})}});
