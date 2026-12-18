@@ -21,6 +21,7 @@ var SBX=window.LOTEX_SB?(()=>{const CFG='lotex.sb';let sb=null,user=null,saved={
   if(member)window.dispatchEvent(new Event('lotex-member'));render();if(!member)syncMembers()}catch(e){console.error(e);setSync('تعذّر الاتصال');toast('تعذّر التحميل: '+(e.message||e),true)}}
  let fails=0,retryT=null;async function flush(keys,again){if(!user)return;setSync('جارٍ الحفظ…');try{for(const k of keys){if(member&&(k==='users'||k==='roles'))continue;const rows=k==='meta'?[{id:'meta',...S.meta}]:S[k].map((r,i)=>(r._o=i,r));
   const up=[];const ids=new Set();for(const r of rows){const key=k+'/'+r.id;ids.add(key);const js=JSON.stringify(r);if(saved[key]!==js)up.push({owner:OWN||user.id,coll:k,id:r.id,data:r,updated_at:new Date().toISOString()})}
+  {const m=new Map();for(const r of up)m.set(r.id,r);if(m.size!==up.length){up.length=0;up.push(...m.values())}}
   for(let i=0;i<up.length;i+=200){const {error}=await sb.from('lotex_records').upsert(up.slice(i,i+200),{onConflict:'owner,coll,id'});if(error)throw error}
   up.forEach(r=>saved[k+'/'+r.id]=JSON.stringify(r.data));
   const gone=Object.keys(saved).filter(x=>x.startsWith(k+'/')&&!ids.has(x)).map(x=>x.slice(k.length+1));

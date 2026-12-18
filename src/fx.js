@@ -44,6 +44,7 @@ function importFoodics(D){const M=D.m,O=D.o||[];const keepUsers=S.users.filter(u
 // then posts "تسوية فودكس" moves so every branch's stock equals the Foodics stock level.
 function fxSync(D){const M=D.m,O=D.o||[];const fx=S.meta.fx||(S.meta.fx={map:{}});const map=fx.map||(fx.map={});const st={added:0,updated:0,orders:0,skipped:0,adj:0};const ch=new Set(['meta']);
  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ for(const k of KEYS){const L=S[k];if(!Array.isArray(L))continue;const seen=new Set();const keep=L.filter(r=>!r||!r.id||(seen.has(r.id)?false:(seen.add(r.id),true)));if(keep.length!==L.length){S[k]=keep;ch.add(k)}}
  const up=(k,fid,code,name,obj,pred)=>{let r=map[fid]&&byId(k,map[fid]);const ok=x=>!x.deleted&&(!pred||pred(x));if(!r&&code)r=S[k].find(x=>x.code===code&&ok(x));if(!r&&name)r=S[k].find(x=>x.name===name&&ok(x));
   if(r){const was=JSON.stringify(r);Object.assign(r,obj);if(JSON.stringify(r)!==was){st.updated++;ch.add(k)}}else{r={id:uid(),created:localStamp(),...obj};S[k].push(r);st.added++;ch.add(k)}map[fid]=r.id;return r};
  const L=fid=>map[fid]||'';
@@ -85,4 +86,4 @@ function fxSync(D){const M=D.m,O=D.o||[];const fx=S.meta.fx||(S.meta.fx={map:{}}
 // The Foodics tab opens Lotex and posts the pulled data here (only from the Foodics console, only for the signed-in owner)
 window.addEventListener('message',async e=>{if(e.origin!=='https://console.foodics.com'||!e.data||e.data.lotexFx!==1)return;const reply=m=>{try{e.source.postMessage({lotexFxAck:1,...m},e.origin)}catch(x){}};
  if(e.data.ping)return reply({ready:!!(S.branches&&S.branches.length),owner:!!(typeof curUser==='function'?(curUser()||{}).owner:true)});
- try{if(typeof curUser==='function'&&!(curUser()||{}).owner)throw new Error('المزامنة لحساب المالك فقط');const st=fxSync(e.data.D);if(typeof render==='function')render();clearTimeout(saveT);await flush();reply({ok:1,st,sync:syncState})}catch(err){reply({error:String(err.message||err)})}});
+ try{if(typeof curUser==='function'&&!(curUser()||{}).owner)throw new Error('المزامنة لحساب المالك فقط');window.__lxSyncing=1;const st=fxSync(e.data.D);if(typeof render==='function')render();clearTimeout(saveT);await flush();reply({ok:1,st,sync:syncState})}catch(err){reply({error:String(err.message||err)})}finally{window.__lxSyncing=0}});

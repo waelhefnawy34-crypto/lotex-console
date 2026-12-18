@@ -1317,7 +1317,7 @@ Object.defineProperties(window.__lx,{persist:{value:(...k)=>persist(...k)},rende
 
 /* ===== تحديث تلقائي للنسخة (الموقع فقط) ===== */
 if(window.LOTEX_VER&&/^https?:/.test(location.protocol)){const chk=async()=>{if(document.hidden)return;try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/LOTEX_VER="(\d+)"/);
-  if(m&&m[1]>window.LOTEX_VER){const busy=document.querySelector('dialog[open]')||(typeof cart!=='undefined'&&cart.lines&&cart.lines.length);if(!busy){location.reload();return}
+  if(m&&m[1]>window.LOTEX_VER){const busy=window.__lxSyncing||document.querySelector('dialog[open]')||(typeof cart!=='undefined'&&cart.lines&&cart.lines.length);if(!busy){location.reload();return}
    if(!document.getElementById('updbar')){document.body.insertAdjacentHTML('beforeend','<button id="updbar" type="button" onclick="location.reload()">يوجد تحديث جديد للبرنامج · اضغط للتحديث</button>')}}}catch(e){}};
  setTimeout(chk,4000);setInterval(chk,5*60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()})}
 
