@@ -45,6 +45,11 @@ function importFoodics(D){const M=D.m,O=D.o||[];const keepUsers=S.users.filter(u
 function fxSync(D){const M=D.m,O=D.o||[];const fx=S.meta.fx||(S.meta.fx={map:{}});const map=fx.map||(fx.map={});const st={added:0,updated:0,orders:0,skipped:0,adj:0};const ch=new Set(['meta']);
  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
  if(!S.meta.taxInclusive){S.meta.taxInclusive=true}S.meta.source=S.meta.source||'foodics';
+ // reference counters must be above every ref already used (they were found reset), and synced orders get their own ref
+ {const mx={};for(const k of KEYS){const L=S[k];if(!Array.isArray(L))continue;for(const r of L){const m=/^([A-Z]+)-(\d+)$/.exec((r&&r.ref)||'');if(m)mx[m[1]]=Math.max(mx[m[1]]||0,+m[2])}}
+  const sq=S.meta.seq||(S.meta.seq={});for(const p in mx)if((sq[p]||0)<mx[p])sq[p]=mx[p];
+  const cnt={};S.orders.forEach(o=>cnt[o.ref]=(cnt[o.ref]||0)+1);
+  for(const o of S.orders)if(o.fxid&&cnt[o.ref]>1){const old=o.ref,nr=nextRef('OR');for(const m of S.moves)if(m.ref===old&&m.date===o.date&&(m.type==='sale'||m.type==='return'))m.ref=nr;cnt[old]--;o.ref=nr;st.reref=(st.reref||0)+1;ch.add('orders');ch.add('moves')}}
  for(const k of KEYS){const L=S[k];if(!Array.isArray(L))continue;const seen=new Set();const keep=L.filter(r=>!r||!r.id||(seen.has(r.id)?false:(seen.add(r.id),true)));if(keep.length!==L.length){S[k]=keep;ch.add(k)}}
  const up=(k,fid,code,name,obj,pred)=>{let r=map[fid]&&byId(k,map[fid]);const ok=x=>!x.deleted&&(!pred||pred(x));if(!r&&code)r=S[k].find(x=>x.code===code&&ok(x));if(!r&&name)r=S[k].find(x=>x.name===name&&ok(x));
   if(r){const was=JSON.stringify(r);Object.assign(r,obj);if(JSON.stringify(r)!==was){st.updated++;ch.add(k)}}else{r={id:uid(),created:localStamp(),...obj};S[k].push(r);st.added++;ch.add(k)}map[fid]=r.id;return r};
@@ -72,7 +77,7 @@ function fxSync(D){const M=D.m,O=D.o||[];const fx=S.meta.fx||(S.meta.fx={map:{}}
  try{for(const o of sorted){const[at,bi,type,src,status,num,guests,lines,pays,disc,tot,fid]=o;const date=fxStamp(at);
   if(status!==4&&status!==5){st.skipped++;continue}
   // an order synced earlier with a different total (e.g. before prices were treated as tax-inclusive) is replaced once
-  if(fid&&seen.has(fid)){const ex=S.orders.find(x=>x.fxid===fid);if(ex&&ex.fxtot!==tot&&Math.abs((ex.total||0)-(+tot||0))>0.05){const ref=ex.ref;S.orders.splice(S.orders.indexOf(ex),1);S.moves=S.moves.filter(m=>!(m.ref===ref&&(m.type==='sale'||m.type==='return')));seen.delete(fid);seen.delete(ex.branch+'|'+ex.num+'|'+ex.date);st.fixed=(st.fixed||0)+1;ch.add('orders');ch.add('moves')}}
+  if(fid&&seen.has(fid)){const ex=S.orders.find(x=>x.fxid===fid);if(ex&&ex.fxtot!==tot&&Math.abs((ex.total||0)-(+tot||0))>0.05){const ref=ex.ref;S.orders.splice(S.orders.indexOf(ex),1);S.moves=S.moves.filter(m=>!(m.ref===ref&&m.date===ex.date&&(m.type==='sale'||m.type==='return')));seen.delete(fid);seen.delete(ex.branch+'|'+ex.num+'|'+ex.date);st.fixed=(st.fixed||0)+1;ch.add('orders');ch.add('moves')}}
   if((fid&&seen.has(fid))||seen.has(B[bi]+'|'+num+'|'+date)){const ex=S.orders.find(x=>x.fxid===fid||(x.ext==='foodics'&&x.branch===B[bi]&&x.num===num&&x.date===date));if(ex&&status===5&&ex.status==='تم'){returnOrder(ex.id,false,'مرتجع من فودكس');ex.returnedBy='فودكس';ch.add('orders');ch.add('moves')}if(ex&&fid&&!ex.fxid){ex.fxid=fid;ch.add('orders')}continue}
   const ls=lines.filter(l=>l[0]>=0&&l[1]>0).map(([pi,q,price,ret,os])=>({kind:'product',pid:prods[pi].id,qty:q,price,mods:os.filter(x=>x[0]>=0).flatMap(([oi,oq])=>Array(Math.max(1,oq|0)).fill(0).map(()=>{const op=opts[oi];return op.recipe.length>1?{name:op.name,price:op.price,recipe:op.recipe}:{name:op.name,price:op.price,item:op.item,qty:op.qty}}))}));
   if(!ls.length){st.skipped++;continue}const app=(pays||[]).map(p=>p[0]).find(m=>FX_APPS.includes(m));
