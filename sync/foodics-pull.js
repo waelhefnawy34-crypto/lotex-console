@@ -20,9 +20,9 @@ window.__lxPull=async function(day,log=console.log){
  const options=RO.map(o=>[o.id,o.name,o.sku||'',+o.price||0,o.modifier?o.modifier.id:'',ing(o.ingredients).map(x=>[x[0],x[1]]),o.is_active?1:0]);
  const RP=(await all('/products',{'include[]':['ingredients','modifiers','category','tax_group']})).filter(p=>!p.deleted_at);const pix={};RP.forEach((p,i)=>pix[p.id]=i);
  const products=RP.map(p=>[p.id,p.name,p.sku||'',p.barcode||'',+p.price||0,p.category?p.category.id:'',p.tax_group?p.tax_group.id:'',p.is_active?1:0,p.pricing_method,p.selling_method,p.costing_method,+p.cost||0,+p.preparation_time||0,+p.calories||0,ing(p.ingredients),(p.modifiers||[]).map(m=>m.id)]);log('products',products.length);
- const zones=(await all('/delivery_zones',{'include[]':'branches'})).filter(z=>!z.deleted_at).map(z=>[z.id,z.name,z.reference||'',(z.branches||[]).map(b=>b.id)]);
- const tags=(await all('/tags')).filter(t=>!t.deleted_at).map(t=>[t.id,t.name,t.type]);
- const reasons=(await all('/reasons')).filter(t=>!t.deleted_at).map(t=>[t.id,t.name,t.type]);
+ const zones=(await all('/delivery_zones',{'include[]':'branches'}).catch(()=>[])).filter(z=>!z.deleted_at).map(z=>[z.id,z.name,z.reference||'',(z.branches||[]).map(b=>b.id)]);
+ const tags=(await all('/tags').catch(()=>[])).filter(t=>!t.deleted_at).map(t=>[t.id,t.name,t.type]);
+ const reasons=(await all('/reasons').catch(()=>[])).filter(t=>!t.deleted_at).map(t=>[t.id,t.name,t.type]);
  // stock levels per branch/warehouse (storage units, cost per storage unit)
  const levels={};for(const b of branches){const rows=[];for(let p=1;p<200;p++){const r=await fetch('/reports-api/reading',{method:'POST',headers:{...H,'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({url:'/inventory-levels',filters:{branches:[b[0]]},page:p})});if(!r.ok)throw new Error('تعذّر جلب مستويات المخزون');const j=await r.json();const d=j.data||[];d.forEach(x=>{if(x.inventory_item_id in iix)rows.push([iix[x.inventory_item_id],+x.quantity||0,+x.cost_per_unit||0])});if(!d.length||!(j.links&&j.links.next)&&!(j.meta&&j.meta.last_page>p))break}levels[bix[b[0]]]=rows}log('levels done');
  // orders of the business day (filters are exclusive on both ends)
@@ -32,3 +32,10 @@ window.__lxPull=async function(day,log=console.log){
   (x.products||[]).map(l=>[l.product&&l.product.id in pix?pix[l.product.id]:-1,+l.quantity||0,+l.unit_price||0,+l.returned_quantity||0,(l.options||[]).map(op=>[op.modifier_option&&op.modifier_option.id in oix?oix[op.modifier_option.id]:-1,+op.quantity||1])]),
   (x.payments||[]).map(p=>[p.payment_method?p.payment_method.name:'',+p.amount||0]),+x.discount_amount||0,+x.total_price||0,x.id]);log('orders',o.length);
  return{day,m:{v:1,branches,taxes,taxgroups,cats,icats,items,suppliers,modifiers,options,products,zones,tags,reasons,levels},o}};
+
+// Opens Lotex (needs a real click for window.open), waits until Lotex has finished loading from the cloud, posts D, resolves with Lotex's reply.
+window.__lxSend=function(D){return new Promise((res,rej)=>{const O='https://waelhefnawy34-crypto.github.io';const w=window.open(O+'/lotex-console/','lotexsync');if(!w)return rej(new Error('popup blocked'));const t0=Date.now();window.__lxPosted=0;
+ const on=e=>{if(e.origin!==O||!e.data||!e.data.lotexFxAck)return;if('ready' in e.data){if(e.data.ready&&e.data.owner&&!window.__lxPosted){window.__lxPosted=1;w.postMessage({lotexFx:1,D},O)}return}window.removeEventListener('message',on);clearInterval(iv);res(e.data)};
+ window.addEventListener('message',on);const iv=setInterval(()=>{if(Date.now()-t0>180000){clearInterval(iv);window.removeEventListener('message',on);rej(new Error('timeout'))}if(!window.__lxPosted)try{w.postMessage({lotexFx:1,ping:1},O)}catch(e){}},1500)})};
+window.__lxButton=function(){const b=document.createElement('button');b.id='lxbtn';b.textContent='مزامنة لوتكس';b.style.cssText='position:fixed;z-index:2147483647;left:20px;bottom:20px;padding:16px 24px;background:#0f5a3c;color:#fff;font-size:18px;border-radius:12px;border:0;cursor:pointer';b.onclick=()=>{window.__lxRes='running';__lxSend(window.__lxD).then(r=>window.__lxRes=r,e=>window.__lxRes={error:String(e.message||e)})};document.body.appendChild(b);const r=b.getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]};
+// daily: window.__lxD=await __lxPull('YYYY-MM-DD'); __lxButton(); then click the button (computer tool), poll window.__lxRes
