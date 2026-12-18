@@ -44,6 +44,7 @@ function importFoodics(D){const M=D.m,O=D.o||[];const keepUsers=S.users.filter(u
 // then posts "تسوية فودكس" moves so every branch's stock equals the Foodics stock level.
 function fxSync(D){const M=D.m,O=D.o||[];const fx=S.meta.fx||(S.meta.fx={map:{}});const map=fx.map||(fx.map={});const st={added:0,updated:0,orders:0,skipped:0,adj:0};const ch=new Set(['meta']);
  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ if(!S.meta.taxInclusive){S.meta.taxInclusive=true}S.meta.source=S.meta.source||'foodics';
  for(const k of KEYS){const L=S[k];if(!Array.isArray(L))continue;const seen=new Set();const keep=L.filter(r=>!r||!r.id||(seen.has(r.id)?false:(seen.add(r.id),true)));if(keep.length!==L.length){S[k]=keep;ch.add(k)}}
  const up=(k,fid,code,name,obj,pred)=>{let r=map[fid]&&byId(k,map[fid]);const ok=x=>!x.deleted&&(!pred||pred(x));if(!r&&code)r=S[k].find(x=>x.code===code&&ok(x));if(!r&&name)r=S[k].find(x=>x.name===name&&ok(x));
   if(r){const was=JSON.stringify(r);Object.assign(r,obj);if(JSON.stringify(r)!==was){st.updated++;ch.add(k)}}else{r={id:uid(),created:localStamp(),...obj};S[k].push(r);st.added++;ch.add(k)}map[fid]=r.id;return r};
@@ -70,11 +71,13 @@ function fxSync(D){const M=D.m,O=D.o||[];const fx=S.meta.fx||(S.meta.fx={map:{}}
  const sorted=O.slice().sort((a,b)=>a[0]<b[0]?-1:1);NOINV=true;GUARD_OFF=(typeof GUARD_OFF==='number'?GUARD_OFF:0)+1;
  try{for(const o of sorted){const[at,bi,type,src,status,num,guests,lines,pays,disc,tot,fid]=o;const date=fxStamp(at);
   if(status!==4&&status!==5){st.skipped++;continue}
+  // an order synced earlier with a different total (e.g. before prices were treated as tax-inclusive) is replaced once
+  if(fid&&seen.has(fid)){const ex=S.orders.find(x=>x.fxid===fid);if(ex&&ex.fxtot!==tot&&Math.abs((ex.total||0)-(+tot||0))>0.05){const ref=ex.ref;S.orders.splice(S.orders.indexOf(ex),1);S.moves=S.moves.filter(m=>!(m.ref===ref&&(m.type==='sale'||m.type==='return')));seen.delete(fid);seen.delete(ex.branch+'|'+ex.num+'|'+ex.date);st.fixed=(st.fixed||0)+1;ch.add('orders');ch.add('moves')}}
   if((fid&&seen.has(fid))||seen.has(B[bi]+'|'+num+'|'+date)){const ex=S.orders.find(x=>x.fxid===fid||(x.ext==='foodics'&&x.branch===B[bi]&&x.num===num&&x.date===date));if(ex&&status===5&&ex.status==='تم'){returnOrder(ex.id,false,'مرتجع من فودكس');ex.returnedBy='فودكس';ch.add('orders');ch.add('moves')}if(ex&&fid&&!ex.fxid){ex.fxid=fid;ch.add('orders')}continue}
   const ls=lines.filter(l=>l[0]>=0&&l[1]>0).map(([pi,q,price,ret,os])=>({kind:'product',pid:prods[pi].id,qty:q,price,mods:os.filter(x=>x[0]>=0).flatMap(([oi,oq])=>Array(Math.max(1,oq|0)).fill(0).map(()=>{const op=opts[oi];return op.recipe.length>1?{name:op.name,price:op.price,recipe:op.recipe}:{name:op.name,price:op.price,item:op.item,qty:op.qty}}))}));
   if(!ls.length){st.skipped++;continue}const app=(pays||[]).map(p=>p[0]).find(m=>FX_APPS.includes(m));
   try{const ord=placeOrder({noCharges:1,branch:B[bi],type:FX_OT[type]||'محلي',source:app||'كاشير',guests,date,lines:ls,discAmt:+disc||0,pay:(pays||[]).length?pays.map(([m,a])=>({method:m||'نقدي',amount:+a})):[{method:'نقدي',amount:0}],kitchen:false,createdBy:'فودكس'});
-   ord.num=num;ord.kds={st:'تم التسليم',t0:new Date(ord.date.replace(' ','T')).getTime()};ord.ext='foodics';if(fid){ord.fxid=fid;seen.add(fid)}if(status===5){returnOrder(ord.id,false,'مرتجع من فودكس');ord.returned=ord.date;ord.returnedBy='فودكس'}st.orders++;ch.add('orders');ch.add('moves')}catch(e){st.skipped++}}
+   ord.num=num;ord.kds={st:'تم التسليم',t0:new Date(ord.date.replace(' ','T')).getTime()};ord.ext='foodics';if(fid){ord.fxid=fid;ord.fxtot=tot;seen.add(fid)}if(status===5){returnOrder(ord.id,false,'مرتجع من فودكس');ord.returned=ord.date;ord.returnedBy='فودكس'}st.orders++;ch.add('orders');ch.add('moves')}catch(e){st.skipped++}}
  }finally{NOINV=false;GUARD_OFF--}
  // stock: Foodics also records purchases, transfers, waste and counts; post the difference so Lotex shows the same levels
  if(M.levels&&Object.keys(M.levels).length){const real={};Object.entries(M.levels).forEach(([bi,rows])=>rows.forEach(([ii,q])=>{if(ii>=0)real[B[bi]+'|'+items[ii].id]=(+q||0)*items[ii].factor}));
