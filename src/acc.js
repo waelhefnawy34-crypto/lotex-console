@@ -1758,24 +1758,24 @@ table.jl td,table.jl th{padding:6px;white-space:nowrap}table.jl select{min-width
    for(const r of recIndex()){const n=r.n.trim();if(n.length<2)continue;let sc=0;if(tt.includes(' '+n+' '))sc=100+n.length;else{const nws=n.split(' ').filter(x=>x.length>1);const hit=nws.filter(x=>w.includes(x)).length;if(hit&&hit===nws.length)sc=50+n.length;else if(hit&&nws.length>1&&hit>=nws.length-1&&hit>=2)sc=20+hit}
     if(sc&&(!best||sc>best.sc))best={...r,sc}}return best}
   // رد صوتي باللهجة المصرية
-  let VO=null;const pickV=()=>{const L=(window.speechSynthesis&&speechSynthesis.getVoices())||[];VO=L.find(v=>/ar-EG/i.test(v.lang))||L.find(v=>/ar[-_]SA/i.test(v.lang))||L.find(v=>/^ar/i.test(v.lang))||null};try{pickV();speechSynthesis.onvoiceschanged=pickV}catch(e){}
-  function say(m){try{if(localStorage.getItem('lotex.vsay')==='0'||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(m);u.lang=VO?VO.lang:'ar-EG';if(VO)u.voice=VO;u.rate=1.05;u.pitch=1;speechSynthesis.speak(u)}catch(e){}}
+  let VO=null;const pickV=()=>{const L=(window.speechSynthesis&&speechSynthesis.getVoices())||[];const nat=v=>/natural|online|neural/i.test(v.name);const male=v=>/hamed|حامد|shakir|شاكر|naayf|نايف|fahed|فهد|male|ذكر/i.test(v.name);VO=L.find(v=>/ar-SA/i.test(v.lang)&&nat(v)&&male(v))||L.find(v=>/^ar/i.test(v.lang)&&nat(v)&&male(v))||L.find(v=>/ar-SA/i.test(v.lang)&&nat(v))||L.find(v=>/^ar/i.test(v.lang)&&nat(v))||L.find(v=>/^ar/i.test(v.lang)&&male(v))||L.find(v=>/ar-SA/i.test(v.lang))||L.find(v=>/^ar/i.test(v.lang))||null};try{pickV();speechSynthesis.onvoiceschanged=pickV}catch(e){}
+  function say(m){try{if(localStorage.getItem('lotex.vsay')==='0'||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(m);u.lang=VO?VO.lang:'ar-SA';u.volume=1;if(VO)u.voice=VO;u.rate=0.95;u.pitch=0.85;speechSynthesis.speak(u)}catch(e){}}
   function act(text){let t=nw(text).trim();if(!t)return;let g;while((g=t.replace(FILL,''))!==t)t=g.trim();if(!t)return;
    // رقم طلب أو مستند
-   const num=AI_NUM(text).match(/\d{2,}/);if(num&&!/رصيد|مبيعات|كام|كم/.test(t)){const n=num[0];const o=(S.orders||[]).find(o=>String(o.num)===n||String(o.ref||'').endsWith(n));if(o&&/طلب|اوردر|order/.test(t)){toast('🎙️ الطلب '+o.ref);say('حاضر، فتحتلك الطلب');location.hash='order/'+o.id;return}
-    for(const k of Object.keys(typeof SDK!=='undefined'?SDK:{})){const d=sd_rows(k).find(d=>String(d.ref||d.num||'').endsWith(n));if(d&&/فاتوره|مستند|سند/.test(t)){toast('🎙️ '+(d.ref||n));say('حاضر، دي الفاتورة');location.hash=k+'/'+d.id;return}}}
+   const num=AI_NUM(text).match(/\d{2,}/);if(num&&!/رصيد|مبيعات|كام|كم/.test(t)){const n=num[0];const o=(S.orders||[]).find(o=>String(o.num)===n||String(o.ref||'').endsWith(n));if(o&&/طلب|اوردر|order/.test(t)){toast('🎙️ الطلب '+o.ref);say('تفضل، هذا هو الطلب');location.hash='order/'+o.id;return}
+    for(const k of Object.keys(typeof SDK!=='undefined'?SDK:{})){const d=sd_rows(k).find(d=>String(d.ref||d.num||'').endsWith(n));if(d&&/فاتوره|مستند|سند/.test(t)){toast('🎙️ '+(d.ref||n));say('تفضل، هذه هي الفاتورة');location.hash=k+'/'+d.id;return}}}
    // سؤال عن الأرقام: رصيد البنك، مبيعات الشهر...
    try{const A=typeof ai_ask==='function'&&ai_ask(text);if(A&&!NEW.test(t)&&(/(^| )(رصيد|كام|كم|اجمالي|عدد|صافي)( |$)/.test(t)||/(مبيعات|ايرادات|مصروفات|مصاريف|ربح|ارباح|ضريبه|مشتريات)/.test(t)&&/(شهر|يوم|نهارده|انهارده|امبارح|امس|اسبوع|سنه|عام|يناير|فبراير|مارس|ابريل|مايو|يونيو|يوليو|اغسطس|سبتمبر|اكتوبر|نوفمبر|ديسمبر)/.test(t))){toast('🔍 '+A.label+': '+A.val,false);say(A.label.replace(' · ',' ')+' '+A.val.replace('ر.س','ريال'));if(A.h)location.hash=A.h;return}}catch(e){}
    let page=null;for(const[k,l]of entries()){const L=nw(l).trim();if((' '+t+' ').includes(' '+L+' ')&&(!page||L.length>page[1].length))page=[k,L]}
    const rec=findRec(t);
    // الأولوية: اسم صريح لسجل (منتج/صنف...) أطول من اسم الصفحة
-   if(rec&&(!page||rec.n.trim().length>=page[1].length||rec.sc>=100&&page[1].length<5)){toast('🎙️ '+rec.k+': '+rec.name);say('حاضر، فتحتلك '+rec.name);if(rec.go)rec.go();location.hash=rec.h;render();return}
+   if(rec&&(!page||rec.n.trim().length>=page[1].length||rec.sc>=100&&page[1].length<5)){toast('🎙️ '+rec.k+': '+rec.name);say('تفضل، تم فتح '+rec.name);if(rec.go)rec.go();location.hash=rec.h;render();return}
    if(!page){const w=t.split(' ');for(const[k,l]of entries()){const lw=nw(l).trim().split(' ');const hit=lw.filter(x=>x.length>2&&w.includes(x)).length;if(hit&&(!page||hit>page[2]))page=[k,l,hit]}}
-   if(page){toast('🎙️ '+text);say(NEW.test(t)?'تمام، بفتحلك واحدة جديدة':'حاضر، اتفضل');location.hash=page[0];if(NEW.test(t))setTimeout(()=>{const b=document.querySelector('#main [data-act=new], #main [data-act=sd-new], #main .head .btns>button:not(.ghost)');if(b)b.click()},500);return}
-   if(rec){toast('🎙️ '+rec.k+': '+rec.name);say('حاضر، فتحتلك '+rec.name);if(rec.go)rec.go();location.hash=rec.h;render();return}
+   if(page){toast('🎙️ '+text);say(NEW.test(t)?'حسنًا، سأفتح لك نموذجًا جديدًا':'تفضل');location.hash=page[0];if(NEW.test(t))setTimeout(()=>{const b=document.querySelector('#main [data-act=new], #main [data-act=sd-new], #main .head .btns>button:not(.ghost)');if(b)b.click()},500);return}
+   if(rec){toast('🎙️ '+rec.k+': '+rec.name);say('تفضل، تم فتح '+rec.name);if(rec.go)rec.go();location.hash=rec.h;render();return}
    // آخر حل: نكتبها في البحث ونعرض النتايج
-   const q=$('#gs-q');if(q){q.value=text.trim();q.dispatchEvent(new Event('input',{bubbles:true}));q.focus();const a=document.querySelector('#gs-d a');if(a){toast('🎙️ '+text+' — اختار من النتايج');say('لقيتلك كذا حاجة، اختار منهم');return}}
-   toast('سمعت: "'+text+'" — مالقيتش حاجة بالاسم ده',true);say('معلش، مالقيتش حاجة بالاسم ده')}
+   const q=$('#gs-q');if(q){q.value=text.trim();q.dispatchEvent(new Event('input',{bubbles:true}));q.focus();const a=document.querySelector('#gs-d a');if(a){toast('🎙️ '+text+' — اختار من النتايج');say('وجدت عدة نتائج، اختر منها');return}}
+   toast('سمعت: "'+text+'" — مالقيتش حاجة بالاسم ده',true);say('عذرًا، لم أجد شيئًا بهذا الاسم')}
   let rec=null,on=false;
   // لوحة المساعد: تبين إنه بيسمع، وتعرض الكلام، وتقول سبب أي خطأ، وفيها خانة كتابة لو المايك مش شغال
   function vp(state,msg){let P=document.getElementById('vpanel');if(!P){document.body.insertAdjacentHTML('beforeend',`<div id="vpanel" hidden><div class="vp-h"><span class="vp-dot"></span><b id="vp-s"></b><button type="button" id="vp-x" aria-label="إغلاق">×</button></div><div id="vp-t" class="vp-t"></div><form id="vp-f"><input id="vp-i" placeholder="أو اكتب هنا: كورتادو، ميزان المراجعة…" autocomplete="off"><button type="submit">افتح</button></form></div>`);P=document.getElementById('vpanel');
@@ -1787,7 +1787,7 @@ table.jl td,table.jl th{padding:6px;white-space:nowrap}table.jl select{min-width
    if(location.protocol==='file:'){vp('err','المايك محتاج البرنامج يتفتح من الموقع (https). اكتب في الخانة تحت.');return}
    try{if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){const st=await navigator.mediaDevices.getUserMedia({audio:true});st.getTracks().forEach(t=>t.stop())}}catch(e){const n=e&&e.name;vp('err',n==='NotFoundError'?'مالقيتش ميكروفون متوصل بالجهاز. وصّل مايك أو سماعة بمايك وجرب تاني.':inFrame?'المايك مقفول جوه النافذة دي. افتح البرنامج من الموقع مباشرة: waelhefnawy34-crypto.github.io/lotex-console وجرب تاني، أو اكتب هنا.':'المتصفح مانع المايك. اضغط على علامة القفل 🔒 جنب العنوان فوق ← الميكروفون ← سماح، وبعدين جرب تاني. ولو Windows مانعه: الإعدادات ← الخصوصية ← الميكروفون ← اسمح للتطبيقات.');return}
    rec=new SR();rec.lang='ar-EG';rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=3;fails=0;
-   rec.onstart=()=>{vp('listen','');if(!heard)say('أيوه، سامعك. قول عايز تفتح إيه')};
+   rec.onstart=()=>{vp('listen','');if(!heard)say('أنا أستمع إليك، ماذا تريد أن تفتح؟')};
    rec.onresult=e=>{let it='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal){const alts=[...r].map(x=>x.transcript.trim()).filter(Boolean);heard++;fails=0;vp('done','«'+alts[0]+'»');act(alts[0])}else it+=r[0].transcript}if(it)vp('hear',it)};
    rec.onerror=e=>{const er=e.error;if(er==='no-speech'||er==='aborted')return;fails++;
     const M={'not-allowed':'المتصفح مانع المايك. اضغط علامة القفل 🔒 جنب العنوان ← الميكروفون ← سماح.','service-not-allowed':'المتصفح مانع خدمة التعرف على الصوت. جرب من Google Chrome.','audio-capture':'مالقيتش ميكروفون شغال. اتأكد إن المايك متوصل ومش مستخدم في برنامج تاني.','network':'خدمة التعرف على الصوت محتاجة إنترنت، والاتصال بيها فشل. اتأكد من النت أو جرب من Chrome.','language-not-supported':'اللغة العربية مش مدعومة في المتصفح ده. جرب من Chrome.'};
@@ -1806,8 +1806,10 @@ table.jl td,table.jl th{padding:6px;white-space:nowrap}table.jl select{min-width
  const AI_NUM=s=>String(s||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/٫/g,'.').replace(/٬/g,',').replace(/ـ/g,'');
  const AI_N=s=>AI_NUM(s).replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').toLowerCase();
  // كلمات ترشد للحساب
- const AI_KW=[[/كهرب|مياه| ماء | مويه /,'6103'],[/ايجار|اجار/,'6102'],[/راتب|رواتب|اجور|اجره/,'6101'],[/صيان|تصليح|سباك|كهربائي/,'6107'],[/اعلان|تسويق|سناب|انستا|تيك ?توك|دعايه/,'6106'],[/رسوم بنك|عمول/,'6105'],[/هنقر|جاهز|مرسول|كيتا|طلبات|توصيل/,'6104'],[/شحن|نقل|توصيل بضاعه/,'5105'],[/اهلاك/,'6108'],[/هدر|تالف/,'5102']];
- const AI_INV=/حليب|لبن|لحم|لحوم|دجاج|فراخ|خضار|خضرو|فواكه|فاكهه|قهوه| بن |سكر|رز|ارز|زيت|خبز|عيش|طحين|دقيق|جبن|جبنه|بيض|شاي|بهارات|صوص|مشروبات|مياه معدنيه|مواد خام|خامات|بضاعه|مخزون|تغليف|اكياس|علب|اكواب/;
+ const AI_ACC=[['6113','مستلزمات تشغيل','exp','6'],['6114','قرطاسية ومطبوعات','exp','6'],['6115','نظافة ومنظفات','exp','6'],['6116','ضيافة','exp','6']];
+ {const _e=ensureCoa;ensureCoa=function(){_e();if(!S.accounts.length)return;for(const[code,name,type,par]of AI_ACC)if(!S.accounts.some(a=>a.id===accId(code))&&S.accounts.some(a=>a.id===accId(par)))S.accounts.push({id:accId(code),code,name,type,parent:accId(par),group:false,sys:'',contra:false,active:true})}}
+ const AI_KW=[[/قرطاس|ادوات مكتب|مكتبيه|مطبوعات|طباعه|ورق|احبار|حبر|اقلام|دفاتر/,'6114'],[/منظف|نظافه|مناديل|صابون|كلور|ديتول/,'6115'],[/ضيافه/,'6116'],[/مستلزم|ادوات|عده|ادوات مطبخ/,'6113'],[/كهرب|مياه| ماء | مويه /,'6103'],[/ايجار|اجار/,'6102'],[/راتب|رواتب|اجور|اجره/,'6101'],[/صيان|تصليح|سباك|كهربائي/,'6107'],[/اعلان|تسويق|سناب|انستا|تيك ?توك|دعايه/,'6106'],[/رسوم بنك|عمول/,'6105'],[/هنقر|جاهز|مرسول|كيتا|طلبات|توصيل/,'6104'],[/شحن|نقل|توصيل بضاعه/,'5105'],[/اهلاك/,'6108'],[/هدر|تالف/,'5102']];
+ const AI_INV=/حليب|لبن|لحم|لحوم|دجاج|فراخ|خضار|خضرو|فواكه|فاكهه|قهوه| بن |سكر|رز|ارز|زيت|خبز|عيش|طحين|دقيق|جبن|جبنه|بيض|شاي|بهارات|صوص|مشروبات|مياه معدنيه|مواد خام|خامات|بضاعه|مخزون|تغليف|اكياس|علب|اكواب|في المخزن|للمخزن|المخزن/;
  const ai_leaf=()=>treeOrder().filter(a=>!a.group&&a.active!==false);
  const ai_cash=()=>bankAccs();
  function ai_srcFrom(t){const banks=ai_cash();const nm=banks.find(a=>{const w=AI_N(a.name).replace(/^بنك\s*/,'').trim();return w.length>2&&t.includes(w)});if(nm&&!/صندوق|كاش|نقد/.test(AI_N(nm.name)))return nm.id;
@@ -1831,10 +1833,15 @@ table.jl td,table.jl th{padding:6px;white-space:nowrap}table.jl select{min-width
    const kw=AI_KW.find(([r])=>r.test(t));const inv=AI_INV.test(t)||(S.items||[]).some(i=>!i.deleted&&AI_N(i.name).length>=3&&t.includes(AI_N(i.name)));
    I.kind=isPur?'purchase':'expense';I.acc=(kw&&acc(accId(kw[1]))?accId(kw[1]):'')||(inv?mapAcc('inv'):'')||ai_acc(t,['exp','cogs','asset'])||(isPur?mapAcc('inv'):accId('6109'));
    if(/(اجل|آجل|على الحساب|عالحساب|دين|لسه ما دفعت)/.test(t)){I.src='';I.credit=1;if(!p)I.notes.push('اختار المورد للشراء الآجل')}else I.src=src||mapAcc('cash');if(!src&&!I.credit)I.notes.push('مكتبتش اتدفع منين، افترضت الصندوق')}
+  if((I.kind==='expense'||I.kind==='purchase')){const segs=ai_segs(raw);if(segs.length>1){I.items=segs.map(g=>({amount:g.amount,acc:ai_classify(' '+AI_N(g.text)+' ',I.kind==='purchase'),note:g.text.trim().replace(/^و\s*/,'')}));I.amount=r2(I.items.reduce((x,y)=>x+y.amount,0))}}
   if(!I.amount)I.notes.push('مالقيتش المبلغ في الجملة');return I}
+ function ai_classify(t,isPur){const kw=AI_KW.find(([r])=>r.test(t));const inv=AI_INV.test(t)||(S.items||[]).some(i=>!i.deleted&&AI_N(i.name).length>=3&&t.includes(AI_N(i.name)));ensureCoa();return(kw&&acc(accId(kw[1]))?accId(kw[1]):'')||(inv?mapAcc('inv'):'')||ai_acc(t,['exp','cogs'])||(isPur?mapAcc('inv'):accId('6109'))}
+ // تقسيم الجملة لأكتر من بند: كل مبلغ ومعاه الكلام اللي قبله
+ function ai_segs(raw){const s=AI_NUM(raw).replace(/(\d{4})[-/]\d{1,2}[-/]\d{1,2}/g,m=>' '.repeat(m.length)).replace(/15 ?%/g,'   ');const re=/\d[\d,]*(?:\.\d+)?/g;const out=[];let m,prev=0;while((m=re.exec(s))){const v=+m[0].replace(/,/g,'');if(!(v>0))continue;let end=m.index+m[0].length;const tail=s.slice(end).match(/^\s*(ريال|ر\.س|رس|جنيه|درهم|الف|آلاف|الاف)?/);end+=tail?tail[0].length:0;out.push({amount:/الف|آلاف|الاف/.test(tail&&tail[0]||'')?v*1000:v,text:raw.slice(prev,end)});prev=end}return out}
  function ai_build(I){const a=r2(+I.amount||0);let net=a,tax=0;if(I.vat==='incl'){net=r2(a/1.15);tax=r2(a-net)}else if(I.vat==='excl'){tax=r2(a*0.15)}const tot=r2(net+tax);const L=[];const ln=(acc,d,c,note,party)=>L.push({acc,debit:r2(d),credit:r2(c),note:note||'',party:party||''});
   switch(I.kind){
-   case 'expense':case 'purchase':ln(I.acc,net,0,I.memo);if(tax)ln(mapAcc('vatin'),tax,0,'ضريبة المدخلات 15%');if(I.credit)ln(mapAcc('ap'),0,tot,'',I.party);else ln(I.src||mapAcc('cash'),0,tot);break;
+   case 'expense':case 'purchase':if(I.items&&I.items.length>1){net=0;tax=0;for(const it of I.items){let n1=r2(it.amount),t1=0;if(I.vat==='incl'){n1=r2(it.amount/1.15);t1=r2(it.amount-n1)}else if(I.vat==='excl')t1=r2(it.amount*0.15);net=r2(net+n1);tax=r2(tax+t1);ln(it.acc,n1,0,it.note)}}else ln(I.acc,net,0,I.memo);if(tax)ln(mapAcc('vatin'),tax,0,'ضريبة المدخلات 15%');{const tt=r2(net+tax);if(I.credit)ln(mapAcc('ap'),0,tt,'',I.party);else ln(I.src||mapAcc('cash'),0,tt)}break;
+   case '__old':if(I.credit)ln(mapAcc('ap'),0,tot,'',I.party);else ln(I.src||mapAcc('cash'),0,tot);break;
    case 'paysup':ln(mapAcc('ap'),a,0,'',I.party);ln(I.src||mapAcc('bank'),0,a);break;
    case 'deposit':case 'transfer':ln(I.dst||mapAcc('bank'),a,0);ln(I.src||mapAcc('cash'),0,a);break;
    case 'advance':ln(HRC().loan,a,0,'سلفة',I.party);ln(I.src||mapAcc('cash'),0,a);break;
@@ -1987,10 +1994,10 @@ table.jl td,table.jl th{padding:6px;white-space:nowrap}table.jl select{min-width
   if(/ Claude\//.test(navigator.userAgent)||/Electron/.test(navigator.userAgent))return blocked('تطبيق Claude قافل الميكروفون عن البرنامج.');
   if(!SR)return blocked('المتصفح ده ما بيدعمش تحويل الكلام لكتابة. استخدم Chrome أو Edge.');
   try{const st=await navigator.mediaDevices.getUserMedia({audio:true});st.getTracks().forEach(x=>x.stop())}catch(e){return blocked(e&&e.name==='NotFoundError'?'مفيش ميكروفون متوصل.':'المتصفح مانع الميكروفون. اضغط علامة القفل 🔒 جنب العنوان ← الميكروفون ← سماح.')}
-  const base=t.value.trim();ai_rec=new SR();ai_rec.lang='ar-EG';ai_rec.interimResults=true;ai_rec.continuous=false;btn.classList.add('on');if(h)h.textContent='🔴 بسمعك… اتكلم';
-  ai_rec.onresult=e=>{let f='',i='';for(const r of e.results){if(r.isFinal)f+=r[0].transcript;else i+=r[0].transcript}t.value=(base?base+' ':'')+(f||i)};
+  const base=t.value.trim();ai_rec=new SR();ai_rec.lang='ar-EG';ai_rec.interimResults=true;ai_rec.continuous=true;let sil=null;const kick=()=>{clearTimeout(sil);sil=setTimeout(()=>{try{ai_rec&&ai_rec.stop()}catch(e){}},4500)};kick();btn.classList.add('on');if(h)h.textContent='🔴 بسمعك… اتكلم';
+  ai_rec.onresult=e=>{kick();let f='',i='';for(const r of e.results){if(r.isFinal)f+=r[0].transcript+' ';else i+=r[0].transcript}t.value=((base?base+' ':'')+f+i).replace(/\s+/g,' ').trim();if(h)h.textContent='🔴 بسمعك… كمّل كلامك، ولما تخلص اسكت ثانيتين أو دوس 🎙️ تاني'};
   ai_rec.onerror=e=>{if(e.error!=='no-speech'&&e.error!=='aborted')blocked(e.error==='network'?'خدمة تحويل الكلام محتاجة إنترنت.':'حصل خطأ في الميكروفون: '+e.error)};
-  ai_rec.onend=()=>{btn.classList.remove('on');ai_rec=null;if(h&&/بسمعك/.test(h.textContent))h.textContent='';if(t.value.trim()&&t.value.trim()!==base)$('#aifrm').requestSubmit()};
+  ai_rec.onend=()=>{clearTimeout(sil);btn.classList.remove('on');ai_rec=null;if(h&&/بسمعك/.test(h.textContent))h.textContent='';if(t.value.trim()&&t.value.trim()!==base)$('#aifrm').requestSubmit()};
   try{ai_rec.start()}catch(e){ai_rec=null;btn.classList.remove('on');blocked(e.message)}}
  document.head.insertAdjacentHTML('beforeend','<style>.aidlg .aibox .aimic{background:#fff!important;color:#4f46e5!important;border:1px solid #c7d2fe!important;min-width:56px!important;font-size:22px}.aidlg .aibox .aimic.on{background:#ef4444!important;color:#fff!important;animation:vpp 1s infinite}.aimh{font-size:12.5px;margin:6px 0 0}</style>');
  window.__lx.acc={autoEntries,entries,balances,ensureCoa,mapAcc,payAcc};
