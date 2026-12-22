@@ -498,7 +498,7 @@ dialog .fbtns button.out{background:#fff!important;color:var(--g)!important;bord
 </head>
 <body>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
-<script>window.LOTEX_SB=true;document.documentElement.classList.add("lx-sb");window.LOTEX_SB_URL="https://mvlkaespqqofjzdrvxgf.supabase.co";window.LOTEX_SB_KEY="sb_publishable_y7i6ePdhd4XQfCumx8talA_kIX9uIYC";window.LOTEX_VER="20261222180259"</script>
+<script>window.LOTEX_SB=true;document.documentElement.classList.add("lx-sb");window.LOTEX_SB_URL="https://mvlkaespqqofjzdrvxgf.supabase.co";window.LOTEX_SB_KEY="sb_publishable_y7i6ePdhd4XQfCumx8talA_kIX9uIYC";window.LOTEX_VER="20261222180626"</script>
 <div class="app"><div id="mback"></div><aside><div class="brand"><span class="logo"><svg class="lgo" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lgG" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#08372a"/><stop offset=".55" stop-color="#17704a"/><stop offset="1" stop-color="#9fcf6a"/></linearGradient><radialGradient id="lgR" cx=".5" cy=".55" r=".5"><stop offset="0" stop-color="#fff6b0" stop-opacity=".55"/><stop offset="1" stop-color="#fff6b0" stop-opacity="0"/></radialGradient><linearGradient id="lgP" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffe98a"/><stop offset=".6" stop-color="#fffbe6"/><stop offset="1" stop-color="#ffffff"/></linearGradient><linearGradient id="lgS" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#f4dc72"/><stop offset="1" stop-color="#fff8d6"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#lgG)"/><path d="M0 15A15 15 0 0 1 15 0h34a15 15 0 0 1 15 15v9C44 30 20 30 0 22z" fill="#fff" opacity=".09"/><circle cx="32" cy="32" r="22" fill="url(#lgR)"/><path d="M9 33c8-2 15 1 20 9-9 3-17 0-20-9z" fill="url(#lgS)" opacity=".9"/><path d="M55 33c-8-2-15 1-20 9 9 3 17 0 20-9z" fill="url(#lgS)" opacity=".9"/><path d="M17 22c7 2 12 8 14 19-9-2-15-8-14-19z" fill="url(#lgP)" opacity=".95"/><path d="M47 22c-7 2-12 8-14 19 9-2 15-8 14-19z" fill="url(#lgP)" opacity=".95"/><path d="M32 11c7 7 9 17 0 31-9-14-7-24 0-31z" fill="url(#lgP)"/><path d="M32 16c2 6 2 14 0 22" stroke="#e7c94e" stroke-width="1" fill="none" opacity=".6" stroke-linecap="round"/><path d="M14 47c11 5 25 5 36 0" stroke="#fff3b8" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M21 53c7 2.5 15 2.5 22 0" stroke="#d8f0b0" stroke-width="2.2" fill="none" stroke-linecap="round" opacity=".8"/></svg></span><div>لوتكس كونسول<small>المبيعات والمخزون والتكاليف</small></div></div><nav id="nav"></nav></aside>
 <div><header><div class="r"><button id="mbtn" type="button" aria-label="القائمة" title="القائمة"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><a id="mlogo" href="#dashboard" aria-label="لوتكس كونسول"></a><span id="gb"></span></div><div class="r"><span id="sync">محلي</span><span id="bell"></span><span class="av" title="الحساب">و</span></div></header><main id="main"><p>جارٍ التحميل…</p></main></div></div>
 <dialog id="dlg"></dialog><div id="toast" role="status" popover="manual"></div>
@@ -4310,7 +4310,7 @@ function lineDefaults(k,r,i){const c=CRUD[k];const lf=c.fields.find(f=>f.k==='li
  lf.cols.forEach(cl=>{if(cl.k==='cost')o.cost=i.cost||0;else if(cl.k==='qty')o.qty=k==='qadjust'&&br?r3(stock(i.id,br)):0});return o}
 function addLinesTo(k,id,items){const r=byId(k,id);const have=new Set(r.lines.map(l=>l.item));let n=0;
  items.forEach(i=>{if(have.has(i.id))return;have.add(i.id);r.lines.push(lineDefaults(k,r,i));n++});r.updated=localStamp();persist(k);return n}
-function addUnitsDlg(k,id,o={}){if(!o.D)form=null;const D=o.D||$('#dlg');let mode='items';const sel=new Set();let q='',open=false;
+function addUnitsDlg(k,id,o={}){if(!o.D)form=null;const D=o.D||$('#dlg');let mode='items';const sel=new Set(),csel=new Set();let q='',open=false;
  const inDoc=o.ex||new Set(((byId(k,id)||{}).lines||[]).map(l=>l.item));const its=()=>S.items.filter(i=>!i.deleted&&!inDoc.has(i.id)&&(k!=='productions'||(i.recipe||[]).length));const lbl=i=>i.name+(i.code?' ('+i.code+')':'');
  const ddHtml=()=>{const L=its().filter(i=>!sel.has(i.id)).filter(i=>!q||[i.name,i.name2,i.code,i.barcode].some(x=>String(x||'').toLowerCase().includes(q)));
   return L.slice(0,200).map(i=>`<div class="cbo${sel.has(i.id)?' on':''}" data-pk="${i.id}">${esc(lbl(i))}</div>`).join('')||`<div class="muted" style="padding:10px">${k==='productions'&&!q?'لا توجد مواد مصنعة لها مكونات. أضف المكونات من صفحة المادة أولاً':'لا توجد نتائج'}</div>`};
@@ -4333,8 +4333,16 @@ function addUnitsDlg(k,id,o={}){if(!o.D)form=null;const D=o.D||$('#dlg');let mod
   D.querySelectorAll('[data-au]').forEach(a=>a.onclick=e=>{e.preventDefault();mode=a.dataset.au;q='';draw()});
   if(mode==='items'){const bx=$('#au-box');bx.onclick=e=>{const rm=e.target.closest('[data-rm]');if(rm){sel.delete(rm.dataset.rm);$('#au-chips').innerHTML=chips();if(open){openDD()}return}open?closeDD():openDD()};
    bx.onkeydown=e=>{if(e.key==='Enter'||e.key===' '||e.key==='ArrowDown'){e.preventDefault();openDD()}}}
-  else{const s=$('#au-s');s.onchange=()=>{const n=pickGroup().length;$('#au-n').textContent=s.value?`سيتم إضافة ${n} مادة`:''}}
-  $('#au-go').onclick=()=>{const list=mode==='items'?its().filter(i=>sel.has(i.id)):pickGroup();if(!list.length){toast('اختر مادة واحدة على الأقل');return}
+  else{const s=$('#au-s');s.onchange=()=>{if(mode!=='cats'){const n=pickGroup().length;$('#au-n').textContent=s.value?`سيتم إضافة ${n} مادة`:'';return}
+   const box=$('#au-n');csel.clear();if(!s.value){box.innerHTML='';return}const all=S.items.filter(i=>!i.deleted&&i.cat===s.value),av=new Set(its().map(i=>i.id));
+   if(!all.length){box.innerHTML='لا توجد مواد مخزون في هذا التصنيف';return}
+   all.filter(i=>av.has(i.id)).forEach(i=>csel.add(i.id));
+   const cnt=()=>{const c=box.querySelector('.auc-n');c&&(c.textContent=`تم تحديد ${csel.size} من ${all.filter(i=>av.has(i.id)).length}`)};
+   box.innerHTML=`<div class="auc-h"><label><input type="checkbox" class="auc-all" ${csel.size?'checked':''}> تحديد الكل</label><span class="auc-n"></span></div><input class="auc-q" placeholder="بحث داخل التصنيف" autocomplete="off"><div class="auc-l">${all.map(i=>{const ok=av.has(i.id);return `<label class="auc-i${ok?'':' off'}" data-nm="${esc((i.name+' '+(i.code||'')).toLowerCase())}"><input type="checkbox" value="${i.id}" ${ok?'checked':'disabled'}> <span>${esc(lbl(i))}</span>${ok?'':'<em>مضافة مسبقاً</em>'}</label>`}).join('')}</div>`;cnt();
+   box.querySelector('.auc-all').onchange=e=>{box.querySelectorAll('.auc-i:not(.off) input').forEach(c=>{if(c.closest('.auc-i').style.display==='none')return;c.checked=e.target.checked;c.checked?csel.add(c.value):csel.delete(c.value)});cnt()};
+   box.querySelectorAll('.auc-i input').forEach(c=>c.onchange=()=>{c.checked?csel.add(c.value):csel.delete(c.value);cnt()});
+   const qq=box.querySelector('.auc-q');qq.oninput=()=>{const v=qq.value.trim().toLowerCase();box.querySelectorAll('.auc-i').forEach(l=>l.style.display=!v||l.dataset.nm.includes(v)?'':'none')}}}
+  $('#au-go').onclick=()=>{const list=mode==='items'?its().filter(i=>sel.has(i.id)):mode==='cats'?its().filter(i=>csel.has(i.id)):pickGroup();if(!list.length){toast('اختر مادة واحدة على الأقل');return}
    if(o.save){D.close();o.save(list);return}const n=addLinesTo(k,id,list);D.close();toast(n?`أُضيفت ${n} مادة`:'المواد مضافة مسبقاً');render()}};
  const pickGroup=()=>{const v=($('#au-s')||{}).value;if(!v)return[];const bought=new Set([...(S.purchasing||[]),...(S.purchases||[])].filter(p=>p.supplier===v).flatMap(p=>(p.lines||[]).map(l=>l.item)));return its().filter(i=>mode==='tags'?(i.tags||[]).includes(v):mode==='cats'?i.cat===v:(i.supplier===v||(i.sups||[]).includes(v)||bought.has(i.id)||(i.suppliers||[]).some(s=>(s.id||s.supplier||s)===v)))};
  D.addEventListener('mousedown',e=>{if(open&&!e.target.closest('#au-dd,#au-box'))closeDD()});D.addEventListener('close',closeDD,{once:true});
@@ -7444,4 +7452,17 @@ table.jl td,table.jl th{padding:6px;white-space:nowrap}table.jl select{min-width
 
 }
 </script>
-</body></html>
+
+<style>/* إضافة وحدات حسب التصنيف */
+#au-n .auc-h{display:flex;justify-content:space-between;align-items:center;margin:8px 0 6px;font-weight:600;color:#111}
+#au-n .auc-h label{display:flex;gap:6px;align-items:center;cursor:pointer}
+#au-n .auc-q{width:100%;margin-bottom:6px}
+#au-n .auc-l{max-height:300px;overflow:auto;border:1px solid #e5e7eb;border-radius:10px;padding:4px}
+#au-n .auc-i{display:flex;gap:8px;align-items:center;padding:7px 8px;border-radius:8px;cursor:pointer;color:#111}
+#au-n .auc-i:hover{background:#f6f7f9}
+#au-n .auc-i.off{color:#9ca3af;cursor:default}
+#au-n input[type=checkbox]{width:18px!important;height:18px!important;min-height:0!important;flex:none;margin:0;padding:0;accent-color:var(--g)}
+#au-n .auc-i span{flex:1}
+#au-n .auc-h label,#au-n .auc-i{white-space:nowrap}
+#au-n .auc-i em{margin-inline-start:auto;font-style:normal;font-size:12px}
+</style></body></html>
