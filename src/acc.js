@@ -1754,6 +1754,157 @@ table.jl td,table.jl th{padding:6px;white-space:nowrap}table.jl select{min-width
   const mic=()=>{if(document.getElementById('hmic'))return;const bell=document.getElementById('bell');if(!bell)return;const s=document.createElement('span');s.className='hpop hmicw';s.innerHTML='<button id="hmic" class="ib" type="button" title="المساعد الصوتي" aria-label="المساعد الصوتي"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path fill="#000" d="M12 15a4 4 0 0 0 4-4V5a4 4 0 0 0-8 0v6a4 4 0 0 0 4 4zm7-4a7 7 0 0 1-6 6.9V21h3v2H8v-2h3v-3.1A7 7 0 0 1 5 11h2a5 5 0 0 0 10 0z"/></svg></button>';bell.parentNode.insertBefore(s,bell);s.firstChild.onclick=()=>on?stop():start();paint()};
   {const _r=render;render=function(){const x=_r.apply(this,arguments);try{mic()}catch(e){}return x}}
   if(localStorage.getItem('lotex.voice')==='1'&&SR)setTimeout(()=>{try{start()}catch(e){}},1500)}
+
+ // ================= الإدخال الذكي + اسأل دفاترك =================
+ const AI_NUM=s=>String(s||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/٫/g,'.').replace(/٬/g,',').replace(/ـ/g,'');
+ const AI_N=s=>AI_NUM(s).replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').toLowerCase();
+ // كلمات ترشد للحساب
+ const AI_KW=[[/كهرب|مياه| ماء | مويه /,'6103'],[/ايجار|اجار/,'6102'],[/راتب|رواتب|اجور|اجره/,'6101'],[/صيان|تصليح|سباك|كهربائي/,'6107'],[/اعلان|تسويق|سناب|انستا|تيك ?توك|دعايه/,'6106'],[/رسوم بنك|عمول/,'6105'],[/هنقر|جاهز|مرسول|كيتا|طلبات|توصيل/,'6104'],[/شحن|نقل|توصيل بضاعه/,'5105'],[/اهلاك/,'6108'],[/هدر|تالف/,'5102']];
+ const AI_INV=/حليب|لبن|لحم|لحوم|دجاج|فراخ|خضار|خضرو|فواكه|فاكهه|قهوه| بن |سكر|رز|ارز|زيت|خبز|عيش|طحين|دقيق|جبن|جبنه|بيض|شاي|بهارات|صوص|مشروبات|مياه معدنيه|مواد خام|خامات|بضاعه|مخزون|تغليف|اكياس|علب|اكواب/;
+ const ai_leaf=()=>treeOrder().filter(a=>!a.group&&a.active!==false);
+ const ai_cash=()=>bankAccs();
+ function ai_srcFrom(t){const banks=ai_cash();const nm=banks.find(a=>{const w=AI_N(a.name).replace(/^بنك\s*/,'').trim();return w.length>2&&t.includes(w)});if(nm&&!/صندوق|كاش|نقد/.test(AI_N(nm.name)))return nm.id;
+  if(/كاش|نقد|نقدي|نقدا|صندوق|خزنه|كاشير/.test(t))return mapAcc('cash');if(/شبكه|مدي|بطاقه|فيزا|ماستر/.test(t))return mapAcc('card')||mapAcc('bank');if(/بنك|تحويل|حواله|حوالة|ابل باي|stc/.test(t))return nm?nm.id:mapAcc('bank');return ''}
+ function ai_party(t,f){let best=null;for(const p of parties(f)){const n=AI_N(p.name).trim();if(n.length>=2&&t.includes(n)&&(!best||n.length>AI_N(best.name).length))best=p}return best}
+ function ai_emp(t){let best=null;for(const e of E()){const n=AI_N(e.name||'').trim();const first=n.split(/\s+/)[0];if((n.length>=2&&t.includes(n))||(first&&first.length>=3&&t.includes(first)))if(!best||n.length>AI_N(best.name).length)best=e}return best}
+ function ai_acc(t,types){const L=ai_leaf().filter(a=>types.includes(a.type));let best=null,bl=0;for(const a of L){for(const w of AI_N(a.name).split(/[\s\-–،,()]+/).filter(w=>w.length>=4&&!/^(ال)?(مصروفات|مصاريف|اخري|اخرى|العامه|المبيعات|الاداريه)$/.test(w))){const w2=w.replace(/^ال/,'');if(w2.length>=3&&t.includes(w2)&&w2.length>bl){best=a;bl=w2.length}}}return best?best.id:''}
+ function ai_date(t){const d=new Date();if(/اول امبارح|اول امس|قبل امس/.test(t))d.setDate(d.getDate()-2);else if(/امبارح|امس|البارحه/.test(t))d.setDate(d.getDate()-1);
+  let m=t.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');m=t.match(/\b(\d{1,2})[/](\d{1,2})(?:[/](\d{2,4}))?\b/);if(m){const y=m[3]?(m[3].length===2?'20'+m[3]:m[3]):String(d.getFullYear());return y+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0')}return localDate(d)}
+ function ai_amount(t){const s=t.replace(/(\d{4})[-/]\d{1,2}[-/]\d{1,2}/g,' ').replace(/\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b/g,' ').replace(/15 ?%|١٥ ?٪/g,' ');const m=s.match(/\d[\d,]*(?:\.\d+)?/);if(!m)return 0;let v=+m[0].replace(/,/g,'');if(/الف|آلاف|الاف/.test(s.slice(s.indexOf(m[0])+m[0].length,s.indexOf(m[0])+m[0].length+6)))v*=1000;return v}
+ function ai_parse(raw){const t=' '+AI_N(raw)+' ';const I={raw,memo:raw.trim(),amount:ai_amount(t),date:ai_date(t),vat:'none',src:'',dst:'',acc:'',party:'',kind:'expense',notes:[]};
+  if(/(شامل|شامله|بال|مع)\s*(ال)?ضريب/.test(t))I.vat='incl';else if(/(\+|زائد|مضاف|غير شامل|قبل|بدون)\s*(ال)?ضريب/.test(t))I.vat=/بدون|معفي/.test(t)?'none':'excl';else if(/ضريبه|ضريبة|vat/.test(t)&&!/بدون/.test(t))I.vat='incl';
+  const src=ai_srcFrom(t);
+  if(/سلف/.test(t)){I.kind='advance';const e=ai_emp(t);if(e)I.party='hremp:'+e.id;else I.notes.push('مالقيتش اسم الموظف، اختاره من السطر');I.src=src||mapAcc('cash');I.vat='none'}
+  else if(/(المالك|صاحب المحل|صاحب المطعم|الشريك|جاري المالك|راس المال|رأس المال)/.test(t)&&/(اودع|ايداع|دفع|حط|ضخ|مول|زود)/.test(t)){I.kind='owner';I.dst=src||mapAcc('bank');I.acc=/راس المال|رأس المال/.test(t)?mapAcc('capital')||accId('3101'):accId('3102');I.vat='none'}
+  else if(/(توريد|وردت|ورد|اودعت|ايداع|نزلت)/.test(t)&&/بنك/.test(t)&&!/مورد/.test(t)){I.kind='deposit';I.src=mapAcc('cash');I.dst=(ai_cash().find(a=>a.id!==mapAcc('cash')&&t.includes(AI_N(a.name).replace(/^بنك\s*/,'').trim())&&AI_N(a.name).replace(/^بنك\s*/,'').trim().length>2)||{}).id||mapAcc('bank');I.vat='none'}
+  else if(/(حولت|تحويل|نقلت|سحبت)/.test(t)&&/(من|ل|الي|الى)/.test(t)&&!/(لمورد|للمورد|مورد)/.test(t)&&/(بنك|صندوق|كاش|نقد)/.test(t)&&!(I.party=(ai_party(t)||{}).key||'')){I.kind='transfer';const toCash=/(ل|الي|الى|في)\s*(ال)?(صندوق|كاش|خزنه)/.test(t)||/سحبت/.test(t);I.src=toCash?mapAcc('bank'):mapAcc('cash');I.dst=toCash?mapAcc('cash'):mapAcc('bank');if(src&&src!==I.src&&src!==I.dst){if(toCash)I.src=src;else I.dst=src}I.vat='none'}
+  else if(/(سددت|سداد|دفعت لل?مورد|دفعت للمورد|سدد)/.test(t)&&(ai_party(t,p=>p.isS)||/مورد/.test(t))){I.kind='paysup';const p=ai_party(t,p=>p.isS);if(p)I.party=p.key;else I.notes.push('اختار المورد من السطر');I.src=src||mapAcc('bank');I.vat='none'}
+  else if(/(استلمت|قبضت|ايراد|دخل لي|حصلت|تحصيل|بعت|بيع|اجرت|ايجار مستلم)/.test(t)&&!/اشتريت/.test(t)){I.kind='income';const p=ai_party(t,p=>p.isC);if(p)I.party=p.key;I.dst=src||mapAcc('cash');if(/تحصيل|حصلت/.test(t)&&p){I.kind='collect';I.vat='none'}else I.acc=ai_acc(t,['rev'])||accId('4106')}
+  else{const isPur=/(اشتريت|شريت|شراء|مشتريات|اشترينا|جبت)/.test(t);const p=ai_party(t,p=>p.isS);if(p)I.party=p.key;
+   const kw=AI_KW.find(([r])=>r.test(t));const inv=AI_INV.test(t)||(S.items||[]).some(i=>!i.deleted&&AI_N(i.name).length>=3&&t.includes(AI_N(i.name)));
+   I.kind=isPur?'purchase':'expense';I.acc=(kw&&acc(accId(kw[1]))?accId(kw[1]):'')||(inv?mapAcc('inv'):'')||ai_acc(t,['exp','cogs','asset'])||(isPur?mapAcc('inv'):accId('6109'));
+   if(/(اجل|آجل|على الحساب|عالحساب|دين|لسه ما دفعت)/.test(t)){I.src='';I.credit=1;if(!p)I.notes.push('اختار المورد للشراء الآجل')}else I.src=src||mapAcc('cash');if(!src&&!I.credit)I.notes.push('مكتبتش اتدفع منين، افترضت الصندوق')}
+  if(!I.amount)I.notes.push('مالقيتش المبلغ في الجملة');return I}
+ function ai_build(I){const a=r2(+I.amount||0);let net=a,tax=0;if(I.vat==='incl'){net=r2(a/1.15);tax=r2(a-net)}else if(I.vat==='excl'){tax=r2(a*0.15)}const tot=r2(net+tax);const L=[];const ln=(acc,d,c,note,party)=>L.push({acc,debit:r2(d),credit:r2(c),note:note||'',party:party||''});
+  switch(I.kind){
+   case 'expense':case 'purchase':ln(I.acc,net,0,I.memo);if(tax)ln(mapAcc('vatin'),tax,0,'ضريبة المدخلات 15%');if(I.credit)ln(mapAcc('ap'),0,tot,'',I.party);else ln(I.src||mapAcc('cash'),0,tot);break;
+   case 'paysup':ln(mapAcc('ap'),a,0,'',I.party);ln(I.src||mapAcc('bank'),0,a);break;
+   case 'deposit':case 'transfer':ln(I.dst||mapAcc('bank'),a,0);ln(I.src||mapAcc('cash'),0,a);break;
+   case 'advance':ln(HRC().loan,a,0,'سلفة',I.party);ln(I.src||mapAcc('cash'),0,a);break;
+   case 'owner':ln(I.dst||mapAcc('bank'),a,0);ln(I.acc||accId('3102'),0,a);break;
+   case 'collect':ln(I.dst||mapAcc('cash'),a,0);ln(mapAcc('ar'),0,a,'',I.party);break;
+   case 'income':ln(I.dst||mapAcc('cash'),tot,0,'',I.party&&I.dst===mapAcc('ar')?I.party:'');ln(I.acc||accId('4106'),0,net,I.memo);if(tax)ln(mapAcc('vatout'),0,tax,'ضريبة المخرجات 15%');break}
+  return {lines:L,net,tax,tot}}
+ const AI_KN={expense:'مصروف',purchase:'مشتريات',paysup:'سداد مورد',deposit:'توريد للبنك',advance:'سلفة',owner:'إيداع مالك',transfer:'تحويل',income:'إيراد',collect:'تحصيل من عميل'};
+ const AI_EX=['اشتريت حليب بـ 450 من البنك شامل الضريبة','دفعت فاتورة الكهرباء 1200 كاش امبارح','سددت للمورد 3000 تحويل بنكي','وردت 5000 من الصندوق للبنك','سلفة لأحمد 500 كاش','المالك أودع 20000 في البنك','حولت 2000 من البنك للصندوق','استلمت 800 إيجار جزء من المحل كاش'];
+ // ---------- نافذة الإدخال الذكي ----------
+ function ai_open(txt){need('act.acc');const d=$('#dlg');form=null;
+  const T=[['expense','مصروف','💸'],['purchase','مشتريات','🛒'],['paysup','سداد مورد','🤝'],['deposit','توريد للبنك','🏦'],['advance','سلفة','👤'],['owner','إيداع مالك','💼'],['transfer','تحويل','🔁'],['income','إيراد','💰']];
+  d.innerHTML=`<form id="aifrm" class="fdlg aidlg"><h2>✨ إدخال ذكي</h2><div class="fcol"><p class="muted">اكتب العملية زي ما بتتكلم، وأنا هجهز القيد وتراجعه قبل الحفظ.</p>
+  <div class="aibox"><textarea id="ai-t" rows="2" placeholder="مثال: اشتريت حليب بـ 450 من البنك شامل الضريبة">${esc(txt||'')}</textarea><button type="submit">جهّز القيد</button></div>
+  <div class="aiex">${AI_EX.slice(0,4).map(x=>`<button type="button" class="chip" data-act="ai-ex" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+  <h3 class="lth">أو اختار نموذج سريع</h3><div class="aitpl">${T.map(([k,l,i])=>`<button type="button" data-act="ai-tpl" data-v="${k}"><span>${i}</span>${l}</button>`).join('')}</div></div>
+  <div class="fbtns"><button type="button" class="link" data-act="close">إغلاق</button></div></form>`;dlgSize('lg');d.showModal();setTimeout(()=>$('#ai-t')&&$('#ai-t').focus(),50);
+  $('#aifrm').onsubmit=e=>{e.preventDefault();const v=$('#ai-t').value.trim();if(!v)return toast('اكتب العملية الأول',true);ai_preview(ai_parse(v))}}
+ // نموذج سريع
+ function ai_tpl(k){const d=$('#dlg');form=null;const bk=sel=>ai_cash().map(a=>`<option value="${a.id}"${a.id===sel?' selected':''}>${esc(a.code+' - '+a.name)}</option>`).join('');
+  const accs=(types,sel)=>ai_leaf().filter(a=>types.includes(a.type)).map(a=>`<option value="${a.id}"${a.id===sel?' selected':''}>${esc(a.code+' - '+a.name)}</option>`).join('');
+  const F=[FD('المبلغ',1,`<input type="number" step="0.01" min="0" id="at-amount" required>`),FD('التاريخ',1,`<input type="date" id="at-date" value="${localDate()}">`)];
+  if(k==='expense')F.push(FD('حساب المصروف',1,`<select id="at-acc">${accs(['exp','cogs'],accId('6109'))}</select>`),FD('دفع من',1,`<select id="at-src">${bk(mapAcc('cash'))}</select>`));
+  if(k==='purchase')F.push(FD('الحساب',1,`<select id="at-acc">${accs(['asset','cogs','exp'],mapAcc('inv'))}</select>`),FD('المورد',0,`<select id="at-party"><option value="">بدون</option>${partyOpts(p=>p.isS)}</select>`),FD('طريقة الدفع',1,`<select id="at-src">${bk(mapAcc('cash'))}<option value="~ap">آجل على حساب المورد</option></select>`));
+  if(k==='paysup')F.push(FD('المورد',1,`<select id="at-party" required><option value="">اختر المورد</option>${partyOpts(p=>p.isS)}</select>`),FD('دفع من',1,`<select id="at-src">${bk(mapAcc('bank'))}</select>`));
+  if(k==='deposit')F.push(FD('من الصندوق',1,`<select id="at-src">${bk(mapAcc('cash'))}</select>`),FD('إلى البنك',1,`<select id="at-dst">${bk(mapAcc('bank'))}</select>`));
+  if(k==='transfer')F.push(FD('من حساب',1,`<select id="at-src">${bk(mapAcc('bank'))}</select>`),FD('إلى حساب',1,`<select id="at-dst">${bk(mapAcc('cash'))}</select>`));
+  if(k==='advance')F.push(FD('الموظف',1,`<select id="at-party" required><option value="">اختر الموظف</option>${E().filter(e=>e.status!=='منتهي').map(e=>`<option value="hremp:${e.id}">${esc(e.name)}</option>`).join('')}</select>`),FD('دفع من',1,`<select id="at-src">${bk(mapAcc('cash'))}</select>`));
+  if(k==='owner')F.push(FD('إلى حساب',1,`<select id="at-dst">${bk(mapAcc('bank'))}</select>`),FD('حساب المالك',1,`<select id="at-acc">${accs(['equity'],accId('3102'))}</select>`));
+  if(k==='income')F.push(FD('حساب الإيراد',1,`<select id="at-acc">${accs(['rev'],accId('4106'))}</select>`),FD('استلمت في',1,`<select id="at-dst">${bk(mapAcc('cash'))}</select>`),FD('من العميل',0,`<select id="at-party"><option value="">بدون</option>${partyOpts(p=>p.isC)}</select>`));
+  const tx=['expense','purchase','income'].includes(k);
+  d.innerHTML=`<form id="atfrm" class="fdlg"><h2>${esc(AI_KN[k])}</h2><div class="sdg">${F.join('')}${tx?FD('الضريبة',0,`<select id="at-vat"><option value="none">بدون ضريبة</option><option value="incl"${k==='purchase'?' selected':''}>المبلغ شامل الضريبة 15%</option><option value="excl">المبلغ قبل الضريبة (+15%)</option></select>`):''}${FD('البيان',0,`<input id="at-memo" placeholder="${esc(AI_KN[k])}">`)}</div>
+  <div class="fbtns"><button type="submit">معاينة القيد</button><button type="button" class="ghost" data-act="ai-open">رجوع</button><button type="button" class="link" data-act="close">إلغاء</button></div></form>`;dlgSize('md');d.showModal();
+  $('#atfrm').onsubmit=e=>{e.preventDefault();try{const g=i=>{const el=$('#at-'+i);return el?el.value:''};const I={kind:k,amount:+g('amount')||0,date:g('date'),memo:g('memo')||AI_KN[k],vat:g('vat')||'none',acc:g('acc'),party:g('party'),src:g('src'),dst:g('dst'),notes:[]};
+   if(!(I.amount>0))throw new Error('أدخل المبلغ');if(I.src==='~ap'){I.src='';I.credit=1;if(!I.party)throw new Error('اختار المورد للشراء الآجل')}if((k==='paysup'||k==='advance')&&!I.party)throw new Error('اختار '+(k==='advance'?'الموظف':'المورد'));if(I.src&&I.src===I.dst)throw new Error('الحسابين لازم يكونوا مختلفين');ai_preview(I)}catch(x){toast(x.message,true)}}}
+ // معاينة القيد وتعديله
+ function ai_preview(I){const d=$('#dlg');form=null;const B=ai_build(I);ai_preview.I=I;
+  const row=l=>`<tr data-party="${esc(l.party||'')}"><td><select class="ai-acc"><option value="">اختر الحساب</option>${leafOpts(l.acc)}</select>${l.party?`<small class="muted">${esc(pName(l.party)||eName(String(l.party).split(':')[1])||'')}</small>`:''}</td><td><input class="ai-note" value="${esc(l.note||'')}"></td><td><input class="n ai-d" type="number" step="0.01" value="${l.debit||''}"></td><td><input class="n ai-c" type="number" step="0.01" value="${l.credit||''}"></td><td class="x"><button type="button" class="sm ghost" data-act="ai-rm">×</button></td></tr>`;
+  const chips=[['النوع',AI_KN[I.kind]||I.kind],['المبلغ',am0(I.amount)],I.vat!=='none'?['الضريبة 15%',am0(B.tax)+(I.vat==='incl'?' (من ضمن المبلغ)':' (مضافة)')]:null,['التاريخ',I.date],I.party?['الجهة',pName(I.party)||eName(String(I.party).split(':')[1])]:null].filter(Boolean);
+  d.innerHTML=`<form id="apfrm2" class="fdlg aidlg"><h2>✨ معاينة القيد</h2><div class="fcol">${I.raw?`<p class="aiq">«${esc(I.raw)}»</p>`:''}<div class="aichips">${chips.map(([a,b])=>`<span><small>${a}</small><b>${esc(b)}</b></span>`).join('')}</div>
+  ${I.notes&&I.notes.length?`<p class="cnote bad">${I.notes.map(esc).join(' · ')}</p>`:''}
+  <div class="sdg">${FD('التاريخ',1,`<input type="date" id="ap-date" value="${I.date}">`)}${FD('الفرع',0,`<select id="ap-branch"><option value="">بدون فرع</option>${S.branches.filter(b=>!b.deleted).map(b=>`<option value="${b.id}"${b.id===BR?' selected':''}>${esc(brName(b.id))}</option>`).join('')}</select>`)}${FD('البيان',1,`<input id="ap-memo" value="${esc(I.memo||AI_KN[I.kind]||'')}">`)}</div>
+  <div class="scroll"><table class="jl"><thead><tr><th>الحساب</th><th>البيان</th><th>مدين</th><th>دائن</th><th></th></tr></thead><tbody id="ap-lines">${B.lines.map(row).join('')}</tbody></table></div>
+  <div class="acsum"><button type="button" class="sm ghost" data-act="ai-add">+ سطر</button><span>مدين <b id="ap-d">0</b></span><span>دائن <b id="ap-c">0</b></span><span id="ap-st"></span></div></div>
+  <div class="fbtns"><button type="submit" data-ok="1">حفظ وترحيل</button><button type="submit" class="ghost" data-ok="0">حفظ كمسودة</button><button type="button" class="ghost" data-act="ai-back">تعديل الجملة</button><button type="button" class="link" data-act="close">إلغاء</button></div></form>`;dlgSize('lg');d.showModal();
+  ai_preview.row=row;const tot=()=>{let D=0,C=0;document.querySelectorAll('#ap-lines tr').forEach(tr=>{D+=+tr.querySelector('.ai-d').value||0;C+=+tr.querySelector('.ai-c').value||0});$('#ap-d').textContent=am0(D);$('#ap-c').textContent=am0(C);const ok=Math.abs(D-C)<0.005&&D>0;$('#ap-st').innerHTML=ok?'<span class="fxst ok">متوازن</span>':'<span class="fxst bad">غير متوازن</span>'};ai_preview.tot=tot;tot();$('#apfrm2').oninput=tot;
+  $('#apfrm2').onsubmit=e=>{e.preventDefault();try{const ok=e.submitter&&e.submitter.dataset.ok==='1';const lines=[...document.querySelectorAll('#ap-lines tr')].map(tr=>{const l={acc:tr.querySelector('.ai-acc').value,note:tr.querySelector('.ai-note').value.trim(),debit:r2(+tr.querySelector('.ai-d').value||0),credit:r2(+tr.querySelector('.ai-c').value||0)};if(tr.dataset.party)l.party=tr.dataset.party;return l}).filter(l=>l.debit||l.credit);
+   if(lines.some(l=>!l.acc))throw new Error('اختار الحساب في كل سطر');const j={id:uid(),ref:nextRef('JV'),status:ok?'مرحّل':'مسودة',date:$('#ap-date').value,branch:$('#ap-branch').value,memo:$('#ap-memo').value.trim(),lines,smart:I.raw||AI_KN[I.kind],created:localStamp(),createdBy:ME};
+   const lock=ACFG().lock;if(lock&&j.date<=lock)throw new Error('الفترة حتى '+lock+' مقفلة');if(ok){checkPost(j);Object.assign(j,{posted:localStamp(),postedBy:ME})}else if(lines.length<1)throw new Error('القيد فاضي');
+   ensureCoa();S.journals.push(j);persist('journals','meta');d.close();toast((ok?'اترحّل القيد ':'اتحفظ كمسودة ')+j.ref);location.hash='journals/'+j.id;render()}catch(x){toast(x.message,true)}}}
+ // ---------- اسأل دفاترك (من البحث) ----------
+ const AI_MN=['يناير','فبراير','مارس','ابريل','مايو','يونيو','يوليو','اغسطس','سبتمبر','اكتوبر','نوفمبر','ديسمبر'];
+ function ai_period(t){const n=new Date();const Y=n.getFullYear(),M=n.getMonth();const f=(y,m,d)=>localDate(new Date(y,m,d));const today=localDate(n);
+  if(/امبارح|امس/.test(t)){const d=new Date(n);d.setDate(d.getDate()-1);const s=localDate(d);return[s,s,'امبارح']}
+  if(/النهارده|اليوم|انهارده/.test(t))return[today,today,'النهارده'];
+  if(/الاسبوع (اللي فات|الماضي|السابق)/.test(t)){const d=new Date(n);d.setDate(d.getDate()-d.getDay()-7);const e=new Date(d);e.setDate(e.getDate()+6);return[localDate(d),localDate(e),'الأسبوع اللي فات']}
+  if(/الاسبوع|الاسبوع ده|هذا الاسبوع/.test(t)){const d=new Date(n);d.setDate(d.getDate()-d.getDay());return[localDate(d),today,'الأسبوع ده']}
+  if(/الشهر (اللي فات|الماضي|السابق|اللي قبله)/.test(t))return[f(Y,M-1,1),f(Y,M,0),'الشهر اللي فات'];
+  if(/السنه (اللي فاتت|الماضيه|السابقه)|العام (الماضي|السابق|اللي فات)/.test(t))return[f(Y-1,0,1),f(Y-1,11,31),'السنة اللي فاتت'];
+  if(/السنه|العام|من اول السنه/.test(t))return[f(Y,0,1),today,'السنة دي'];
+  const mi=AI_MN.findIndex(m=>t.includes(m));if(mi>=0){const y=mi>M?Y-1:Y;return[f(y,mi,1),f(y,mi+1,0),'شهر '+MN[mi]+' '+y]}
+  return[f(Y,M,1),today,'الشهر ده']}
+ function ai_flow(from,to,fn){let v=0;for(const e of entries())if(e.date>=from&&e.date<=to)for(const l of e.lines){const a=acc(l.acc);if(a)v+=fn(a,l,e)||0}return r2(v)}
+ function ai_bal(ids,to){const set=new Set(ids);let v=0;for(const e of entries())if(e.date<=to)for(const l of e.lines)if(set.has(l.acc))v+=l.debit-l.credit;return r2(v)}
+ function ai_ask(q){const t=' '+AI_N(q)+' ';const[from,to,pl]=ai_period(t);const today=localDate();const isQ=/رصيد|كام|كم|اجمالي|إجمالي|مبيعات|ايرادات|مصروفات|مصاريف|ربح|ارباح|خساره|مشتريات|ضريبه|مستحق|عليا|ليا|عدد|طلبات|تكلفه/.test(t);if(!isQ)return null;
+  const R=(label,val,sub,h)=>({label,val,sub,h});
+  if(/رصيد/.test(t)||/(الفلوس|السيوله|النقديه) (اللي )?(عندي|في)/.test(t)){
+   const p=ai_party(t);if(p){const its=openItems(p.isS&&!p.isC?'ap':'ar',p.key);const v=r2(its.reduce((s,x)=>s+x.rem,0));return R('رصيد '+p.name,money(v),(p.isS&&!p.isC?'مستحق له':'مستحق عليه')+' · '+its.filter(x=>x.rem>0.004).length+' مستند مفتوح','contacts/'+p.key)}
+   const banks=ai_cash();
+   if(/بنك|بنوك/.test(t)){const nb=banks.filter(a=>a.id!==mapAcc('cash')&&!/صندوق|نقد/.test(a.name));const one=nb.find(a=>{const w=AI_N(a.name).replace(/^بنك\s*/,'').trim();return w.length>2&&t.includes(w)});const L=one?[one]:nb;const v=ai_bal(L.map(a=>a.id),today);return R(one?'رصيد '+one.name:'رصيد البنوك',money(v),L.length>1?L.map(a=>a.name+': '+am0(ai_bal([a.id],today))).join(' · '):'حتى النهارده','banks')}
+   if(/صندوق|كاش|نقد|خزنه/.test(t))return R('رصيد الصندوق',money(ai_bal([mapAcc('cash')],today)),'حتى النهارده','ledger');
+   if(/عملاء|مدينين|ليا عند/.test(t))return R('مستحق من العملاء',money(r2(openItems('ar').reduce((s,x)=>s+x.rem,0))),'كل الفواتير المفتوحة','acrep/ar');
+   if(/موردين|دائنين|عليا/.test(t))return R('مستحق للموردين',money(r2(openItems('ap').reduce((s,x)=>s+x.rem,0))),'كل الفواتير المفتوحة','acrep/ap');
+   if(/مخزون/.test(t))return R('رصيد المخزون',money(ai_bal([mapAcc('inv')],today)),'بالتكلفة حتى النهارده','ledger');
+   const a=ai_acc(t,['asset','liab','equity','rev','exp','cogs']);if(a){const x=acc(a);const v=ai_bal([a],today);return R('رصيد '+x.name,money(Math.abs(v)),(v<0?'دائن':'مدين')+' · حتى النهارده','ledger')}
+   const v=ai_bal(banks.map(a=>a.id),today);return R('النقدية والبنوك',money(v),banks.map(a=>a.name+': '+am0(ai_bal([a.id],today))).join(' · '),'banks')}
+  const rev=(a,l)=>a.type==='rev'?l.credit-l.debit:0,ex=(a,l)=>a.type==='exp'||a.type==='cogs'?l.debit-l.credit:0;
+  if(/صافي (الربح|الدخل)|ربح|ارباح|خساره|كسبت/.test(t)){const r=ai_flow(from,to,rev),x=ai_flow(from,to,ex);return R('صافي الربح · '+pl,money(r2(r-x)),'الإيرادات '+am0(r)+' − المصروفات والتكلفة '+am0(x),'pl')}
+  if(/تكلفه (المبيعات|البضاعه)/.test(t))return R('تكلفة المبيعات · '+pl,money(ai_flow(from,to,(a,l)=>a.type==='cogs'?l.debit-l.credit:0)),from+' ← '+to,'pl');
+  if(/مصروفات|مصاريف|صرفت/.test(t)){const top={};ai_flow(from,to,(a,l)=>{if(a.type==='exp'||a.type==='cogs'){top[a.name]=(top[a.name]||0)+l.debit-l.credit}});const T=Object.entries(top).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,3);return R('المصروفات · '+pl,money(ai_flow(from,to,ex)),T.length?'الأعلى: '+T.map(([n,v])=>n+' '+am0(v)).join('، '):from+' ← '+to,'acrep/exp')}
+  if(/مشتريات|اشتريت/.test(t))return R('المشتريات · '+pl,money(ai_flow(from,to,(a,l,e)=>['purchase','pinv'].includes(e.src)&&l.acc===mapAcc('ap')?l.credit:0)+ai_flow(from,to,(a,l,e)=>['purchase','pinv'].includes(e.src)&&l.acc!==mapAcc('ap')&&bankAccs().some(b=>b.id===l.acc)?l.credit:0)),'شامل الضريبة · '+from+' ← '+to,'acrep/purch');
+  if(/ضريبه/.test(t)){const o=ai_flow(from,to,(a,l)=>l.acc===mapAcc('vatout')?l.credit-l.debit:0),i=ai_flow(from,to,(a,l)=>l.acc===mapAcc('vatin')?l.debit-l.credit:0);return R('صافي الضريبة المستحقة · '+pl,money(r2(o-i)),'المخرجات '+am0(o)+' − المدخلات '+am0(i),'acrep/vats')}
+  if(/عدد (ال)?طلبات|طلبات/.test(t)){const L=(S.orders||[]).filter(o=>o.status==='تم'&&day(o.date)>=from&&day(o.date)<=to&&(!BR||o.branch===BR));return R('عدد الطلبات · '+pl,num(L.length),'إجمالي '+am0(L.reduce((s,o)=>s+(+o.total||0),0)),'orders')}
+  if(/مبيعات|ايرادات|ايراد|دخل|بعت/.test(t))return R('المبيعات · '+pl,money(ai_flow(from,to,rev)),'صافي الإيرادات بعد الخصومات والمرتجعات · '+from+' ← '+to,'pl');
+  return null}
+ document.addEventListener('input',e=>{if(e.target.id!=='gs-q'||!can('ac.read')&&!canAcc())return;const D=$('#gs-d');if(!D)return;const q=e.target.value.trim();if(q.length<3)return;let A=null;try{A=ai_ask(q)}catch(x){A=null}
+  D.querySelectorAll('.gsans').forEach(x=>x.remove());if(!A)return;D.insertAdjacentHTML('afterbegin',`<a href="#${A.h}" class="gsr gsans"><span class="gsa-l">🔍 ${esc(A.label)}</span><b class="gsa-v">${esc(A.val)}</b><small>${esc(A.sub||'')}</small></a>`);const nr=D.querySelector('.muted');if(nr&&/لا توجد نتائج/.test(nr.textContent))nr.remove();D.hidden=false});
+ // ---------- الأزرار: لوحة التحكم، اليومية، زر + على الجوال ----------
+ const ai_btn=(c)=>canAcc()?`<button type="button" class="aib${c?' '+c:''}" data-act="ai-open">✨ إدخال ذكي</button>`:'';
+ const ai_bar=()=>canAcc()?`<div class="aibar"><div><b>✨ إدخال ذكي</b><span>اكتب العملية بكلامك، مثلاً «اشتريت حليب بـ 450 من البنك شامل الضريبة»، وهجهز القيد.</span></div><button type="button" class="aib" data-act="ai-open">ابدأ</button></div>`:'';
+ {const _d=VIEWS.acdash;VIEWS.acdash=(...a)=>{const h=_d(...a);const i=h.indexOf('<div class="kpis"');return i<0?ai_bar()+h:h.slice(0,i)+ai_bar()+h.slice(i)}}
+ if(VIEWS.dashboard){const _m=VIEWS.dashboard;VIEWS.dashboard=(...a)=>{const h=_m(...a);return canAcc()?h.replace(/(<\/h1>[\s\S]*?<\/p>|<\/h1>)/,m=>m+`<div class="aidash">${ai_btn()}</div>`):h}}
+ {const _j=VIEWS.journals;VIEWS.journals=(...a)=>{const h=_j(...a);return h.replace('<button data-act="ac-jnew">',ai_btn()+'<button data-act="ac-jnew">')}}
+ {const _r=render;render=function(...a){const x=_r.apply(this,a);let f=$('#aifab');if(!f){document.body.insertAdjacentHTML('beforeend','<button id="aifab" type="button" data-act="ai-open" aria-label="إدخال ذكي" title="إدخال ذكي">+</button>');f=$('#aifab')}f.hidden=!canAcc();return x}}
+ document.head.insertAdjacentHTML('beforeend',`<style>
+ .aib{background:linear-gradient(135deg,#7c3aed,#4f46e5 55%,#0284c7)!important;color:#fff!important;border:0!important;box-shadow:0 8px 20px #4f46e540!important;font-weight:700}
+ .aibar{display:flex;align-items:center;gap:16px;justify-content:space-between;background:linear-gradient(135deg,#eef2ff,#f5f3ff 50%,#ecfeff);border:1px solid #e0e7ff;border-radius:18px;padding:14px 18px;margin:0 0 16px}.aibar b{display:block;font-size:16px;color:#3730a3}.aibar span{color:#475569;font-size:13.5px}
+ .aidash{margin:10px 0 4px}
+ .aidlg .aibox{display:flex;gap:10px;align-items:stretch}.aidlg .aibox textarea{flex:1;font-size:16px;min-height:64px}.aidlg .aibox button{background:linear-gradient(135deg,#7c3aed,#4f46e5)!important;color:#fff!important;min-width:120px}
+ .aiex{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.aiex .chip{background:#f1f5f9!important;color:#334155!important;border:1px solid #e2e8f0!important;border-radius:999px!important;font-size:12.5px;padding:6px 12px;min-height:0}
+ .aitpl{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.aitpl button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 8px;background:#fff!important;color:#0f172a!important;border:1px solid #e5e7eb!important;border-radius:16px!important;font-weight:600;min-height:86px}.aitpl button span{font-size:24px}.aitpl button:hover{border-color:#a5b4fc!important;box-shadow:0 8px 20px #4f46e522}
+ .aichips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}.aichips span{background:#f5f3ff;border:1px solid #ddd6fe;border-radius:12px;padding:6px 12px;display:flex;flex-direction:column}.aichips small{color:#6d28d9;font-size:11.5px}.aichips b{font-size:14px}
+ .aiq{background:#f8fafc;border-inline-start:4px solid #7c3aed;padding:8px 12px;border-radius:8px;margin:0 0 8px;font-size:15px}
+ #aifab{display:none;position:fixed;bottom:22px;left:22px;width:58px;height:58px;border-radius:50%;border:0;font-size:32px;line-height:1;color:#fff;background:linear-gradient(135deg,#7c3aed,#4f46e5 55%,#0284c7);box-shadow:0 12px 28px #4f46e566;z-index:900;cursor:pointer}
+ @media(max-width:900px){#aifab:not([hidden]){display:block}.aitpl{grid-template-columns:repeat(2,1fr)}.aibar{flex-direction:column;align-items:stretch}}
+ .gsans{display:grid!important;grid-template-columns:1fr auto;gap:2px 12px;background:linear-gradient(135deg,#eef2ff,#f5f3ff)!important;border-bottom:1px solid #e0e7ff}.gsans .gsa-l{font-weight:600}.gsans .gsa-v{font-size:18px;color:#3730a3;grid-row:span 2;align-self:center}.gsans small{grid-column:1}
+ </style>`);
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(!a.startsWith('ai-'))return;
+  try{switch(a){
+   case 'ai-open':ai_open();break;
+   case 'ai-ex':$('#ai-t').value=b.dataset.v;$('#ai-t').focus();break;
+   case 'ai-tpl':ai_tpl(b.dataset.v);break;
+   case 'ai-back':ai_open(ai_preview.I&&ai_preview.I.raw||'');break;
+   case 'ai-add':$('#ap-lines').insertAdjacentHTML('beforeend',ai_preview.row({acc:'',debit:0,credit:0}));ai_preview.tot();break;
+   case 'ai-rm':{const tb=$('#ap-lines');if(tb.rows.length>1)b.closest('tr').remove();ai_preview.tot();break}
+  }}catch(x){toast(x.message||String(x),true)}});
+ document.addEventListener('keydown',e=>{if(e.target.id==='ai-t'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#aifrm').requestSubmit()}});
  window.__lx.acc={autoEntries,entries,balances,ensureCoa,mapAcc,payAcc};
  try{render()}catch(e){console.error(e)}
 }
