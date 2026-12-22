@@ -1848,7 +1848,7 @@ table.jl td,table.jl th{padding:6px;white-space:nowrap}table.jl select{min-width
  function ai_open(txt){need('act.acc');const d=$('#dlg');form=null;
   const T=[['expense','مصروف','💸'],['purchase','مشتريات','🛒'],['paysup','سداد مورد','🤝'],['deposit','توريد للبنك','🏦'],['advance','سلفة','👤'],['owner','إيداع مالك','💼'],['transfer','تحويل','🔁'],['income','إيراد','💰']];
   d.innerHTML=`<form id="aifrm" class="fdlg aidlg"><h2>✨ إدخال ذكي</h2><div class="fcol"><p class="muted">اكتب العملية زي ما بتتكلم، وأنا هجهز القيد وتراجعه قبل الحفظ.</p>
-  <div class="aibox"><textarea id="ai-t" rows="2" placeholder="مثال: اشتريت حليب بـ 450 من البنك شامل الضريبة">${esc(txt||'')}</textarea><button type="submit">جهّز القيد</button></div>
+  <div class="aibox"><textarea id="ai-t" rows="2" placeholder="اكتب أو دوس 🎙️ واتكلم: اشتريت حليب بـ 450 من البنك شامل الضريبة">${esc(txt||'')}</textarea><button type="button" class="aimic" data-act="ai-mic" title="اتكلم والكلام يتكتب">🎙️</button><button type="submit">جهّز القيد</button></div><p class="muted aimh" id="ai-mh">💡 على Windows تقدر تدوس <b>Win + H</b> وإنت واقف في الخانة، وأي كلام تقوله يتكتب لوحده حتى من جوه تطبيق Claude.</p>
   <div class="aiex">${AI_EX.slice(0,4).map(x=>`<button type="button" class="chip" data-act="ai-ex" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>
   <h3 class="lth">أو اختار نموذج سريع</h3><div class="aitpl">${T.map(([k,l,i])=>`<button type="button" data-act="ai-tpl" data-v="${k}"><span>${i}</span>${l}</button>`).join('')}</div></div>
   <div class="fbtns"><button type="button" class="link" data-act="close">إغلاق</button></div></form>`;dlgSize('lg');d.showModal();setTimeout(()=>$('#ai-t')&&$('#ai-t').focus(),50);
@@ -1945,6 +1945,7 @@ table.jl td,table.jl th{padding:6px;white-space:nowrap}table.jl select{min-width
  document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(!a.startsWith('ai-'))return;
   try{switch(a){
    case 'ai-open':ai_open();break;
+   case 'ai-mic':ai_dict(b);break;
    case 'ai-ex':$('#ai-t').value=b.dataset.v;$('#ai-t').focus();break;
    case 'ai-tpl':ai_tpl(b.dataset.v);break;
    case 'ai-back':ai_open(ai_preview.I&&ai_preview.I.raw||'');break;
@@ -1977,6 +1978,21 @@ table.jl td,table.jl th{padding:6px;white-space:nowrap}table.jl select{min-width
  {const _r=render;render=function(...a){const x=_r.apply(this,a);try{if(route()==='products'&&can('products')){const h=document.querySelector('#main .head .btns,#main .head');if(h&&!h.querySelector('[data-act=bm-open]'))h.insertAdjacentHTML('afterbegin','<button type="button" class="ghost" data-act="bm-open">🏪 منيو الفروع</button>')}}catch(e){}return x}}
  document.addEventListener('click',e=>{const b=e.target.closest('[data-act="bm-open"]');if(b){e.preventDefault();try{bm_open()}catch(x){toast(x.message,true)}}});
  document.head.insertAdjacentHTML('beforeend','<style>.bmw{max-height:60vh;overflow:auto}.bmt{width:100%}.bmt th,.bmt td{padding:8px 10px}.bmt .c{text-align:center;width:110px}.bmt thead th{position:sticky;top:0;background:#fff;z-index:1}.bmt .bmg th,.bmt .bmg td{background:#f1f5f9}.bmt input[type=checkbox]{width:18px;height:18px}</style>');
+
+ // إملاء صوتي في خانة الإدخال الذكي
+ let ai_rec=null;
+ async function ai_dict(btn){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;const h=$('#ai-mh');const t=$('#ai-t');
+  if(ai_rec){try{ai_rec.stop()}catch(e){}return}
+  const blocked=m=>{if(h)h.innerHTML='⚠️ '+m+'<br>💡 الحل السريع: دوس في الخانة وبعدين <b>Win + H</b> واتكلم، Windows هيكتب الكلام لوحده.';t&&t.focus()};
+  if(/ Claude\//.test(navigator.userAgent)||/Electron/.test(navigator.userAgent))return blocked('تطبيق Claude قافل الميكروفون عن البرنامج.');
+  if(!SR)return blocked('المتصفح ده ما بيدعمش تحويل الكلام لكتابة. استخدم Chrome أو Edge.');
+  try{const st=await navigator.mediaDevices.getUserMedia({audio:true});st.getTracks().forEach(x=>x.stop())}catch(e){return blocked(e&&e.name==='NotFoundError'?'مفيش ميكروفون متوصل.':'المتصفح مانع الميكروفون. اضغط علامة القفل 🔒 جنب العنوان ← الميكروفون ← سماح.')}
+  const base=t.value.trim();ai_rec=new SR();ai_rec.lang='ar-EG';ai_rec.interimResults=true;ai_rec.continuous=false;btn.classList.add('on');if(h)h.textContent='🔴 بسمعك… اتكلم';
+  ai_rec.onresult=e=>{let f='',i='';for(const r of e.results){if(r.isFinal)f+=r[0].transcript;else i+=r[0].transcript}t.value=(base?base+' ':'')+(f||i)};
+  ai_rec.onerror=e=>{if(e.error!=='no-speech'&&e.error!=='aborted')blocked(e.error==='network'?'خدمة تحويل الكلام محتاجة إنترنت.':'حصل خطأ في الميكروفون: '+e.error)};
+  ai_rec.onend=()=>{btn.classList.remove('on');ai_rec=null;if(h&&/بسمعك/.test(h.textContent))h.textContent='';if(t.value.trim()&&t.value.trim()!==base)$('#aifrm').requestSubmit()};
+  try{ai_rec.start()}catch(e){ai_rec=null;btn.classList.remove('on');blocked(e.message)}}
+ document.head.insertAdjacentHTML('beforeend','<style>.aidlg .aibox .aimic{background:#fff!important;color:#4f46e5!important;border:1px solid #c7d2fe!important;min-width:56px!important;font-size:22px}.aidlg .aibox .aimic.on{background:#ef4444!important;color:#fff!important;animation:vpp 1s infinite}.aimh{font-size:12.5px;margin:6px 0 0}</style>');
  window.__lx.acc={autoEntries,entries,balances,ensureCoa,mapAcc,payAcc};
  try{render()}catch(e){console.error(e)}
 }
