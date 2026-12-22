@@ -384,8 +384,9 @@ VIEWS.pos=function(){const ub=userBranches();if(!cart.branch||!byId('branches',c
    <div class="pxbtn"><button class="ghost" data-act="hold"${d.lines.length?'':' disabled'}>تعليق</button><button class="ghost" data-act="cclear"${d.lines.length?'':' disabled'}>إلغاء</button><button class="pay" data-act="checkout"${d.lines.length?'':' disabled'}>الدفع <b>${money(d.total)}</b></button></div></aside></div></div>`};
 
 /* ===== تصنيفات المخزون منفصلة عن تصنيفات المنيو ===== */
+document.addEventListener('click',e=>{const a=e.target.closest('[data-act=catitems]');if(!a)return;e.preventDefault();e.stopPropagation();ui.flt.items={cat:a.dataset.id};ui.tabs.items=0;location.hash='items';render()},true);
 CRUD.icats={title:'تصنيفات المخزون',one:'تصنيف',add:'إنشاء تصنيف',soft:1,io:1,tabs:[['الكل',r=>!r.deleted],['محذوف',r=>r.deleted]],
- cols:[['الاسم',r=>r.name],['الرقم المرجعي',r=>r.code||'—'],['مواد المخزون',r=>S.items.filter(p=>!p.deleted&&p.cat===r.id).length],['تم الإنشاء',r=>r.created||'—']],
+ cols:[['الاسم',r=>r.name],['الرقم المرجعي',r=>r.code||'—'],['مواد المخزون',r=>S.items.filter(p=>!p.deleted&&p.cat===r.id).length,null,r=>{const n=S.items.filter(p=>!p.deleted&&p.cat===r.id).length;return n?`<a href="#items" class="numlnk" data-act="catitems" data-id="${r.id}" title="عرض مواد التصنيف">${n}</a>`:'0'}],['تم الإنشاء',r=>r.created||'—']],
  fields:[{k:'name',l:'الاسم',req:1,h:'اسم تصنيف مواد المخزون مثل الخضروات أو مواد التغليف'},{k:'name2',l:'الاسم الثانوي',h:'أدخل الاسم باللغة الثانوية بحسب اختيارك'},{k:'code',l:'الرقم المرجعي',auto:()=>genCode('icats','IC-')}],
  flt:()=>[fT('name','الاسم'),fT('code','الرقم المرجعي')]};
 function ensureIcats(){if(!S.branches.length||!S.icats)return;const ch=new Set();const has=new Set(S.icats.map(c=>c.id));
