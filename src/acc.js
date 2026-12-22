@@ -1757,33 +1757,50 @@ table.jl td,table.jl th{padding:6px;white-space:nowrap}table.jl select{min-width
   function findRec(t){const tt=' '+t+' ';let best=null;const w=t.split(' ').filter(x=>x.length>1);
    for(const r of recIndex()){const n=r.n.trim();if(n.length<2)continue;let sc=0;if(tt.includes(' '+n+' '))sc=100+n.length;else{const nws=n.split(' ').filter(x=>x.length>1);const hit=nws.filter(x=>w.includes(x)).length;if(hit&&hit===nws.length)sc=50+n.length;else if(hit&&nws.length>1&&hit>=nws.length-1&&hit>=2)sc=20+hit}
     if(sc&&(!best||sc>best.sc))best={...r,sc}}return best}
+  // رد صوتي باللهجة المصرية
+  let VO=null;const pickV=()=>{const L=(window.speechSynthesis&&speechSynthesis.getVoices())||[];VO=L.find(v=>/ar-EG/i.test(v.lang))||L.find(v=>/ar[-_]SA/i.test(v.lang))||L.find(v=>/^ar/i.test(v.lang))||null};try{pickV();speechSynthesis.onvoiceschanged=pickV}catch(e){}
+  function say(m){try{if(localStorage.getItem('lotex.vsay')==='0'||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(m);u.lang=VO?VO.lang:'ar-EG';if(VO)u.voice=VO;u.rate=1.05;u.pitch=1;speechSynthesis.speak(u)}catch(e){}}
   function act(text){let t=nw(text).trim();if(!t)return;let g;while((g=t.replace(FILL,''))!==t)t=g.trim();if(!t)return;
    // رقم طلب أو مستند
-   const num=AI_NUM(text).match(/\d{2,}/);if(num&&!/رصيد|مبيعات|كام|كم/.test(t)){const n=num[0];const o=(S.orders||[]).find(o=>String(o.num)===n||String(o.ref||'').endsWith(n));if(o&&/طلب|اوردر|order/.test(t)){toast('🎙️ الطلب '+o.ref);location.hash='order/'+o.id;return}
-    for(const k of Object.keys(typeof SDK!=='undefined'?SDK:{})){const d=sd_rows(k).find(d=>String(d.ref||d.num||'').endsWith(n));if(d&&/فاتوره|مستند|سند/.test(t)){toast('🎙️ '+(d.ref||n));location.hash=k+'/'+d.id;return}}}
+   const num=AI_NUM(text).match(/\d{2,}/);if(num&&!/رصيد|مبيعات|كام|كم/.test(t)){const n=num[0];const o=(S.orders||[]).find(o=>String(o.num)===n||String(o.ref||'').endsWith(n));if(o&&/طلب|اوردر|order/.test(t)){toast('🎙️ الطلب '+o.ref);say('حاضر، فتحتلك الطلب');location.hash='order/'+o.id;return}
+    for(const k of Object.keys(typeof SDK!=='undefined'?SDK:{})){const d=sd_rows(k).find(d=>String(d.ref||d.num||'').endsWith(n));if(d&&/فاتوره|مستند|سند/.test(t)){toast('🎙️ '+(d.ref||n));say('حاضر، دي الفاتورة');location.hash=k+'/'+d.id;return}}}
    // سؤال عن الأرقام: رصيد البنك، مبيعات الشهر...
-   try{const A=typeof ai_ask==='function'&&ai_ask(text);if(A&&!NEW.test(t)&&(/(^| )(رصيد|كام|كم|اجمالي|عدد|صافي)( |$)/.test(t)||/(مبيعات|ايرادات|مصروفات|مصاريف|ربح|ارباح|ضريبه|مشتريات)/.test(t)&&/(شهر|يوم|نهارده|انهارده|امبارح|امس|اسبوع|سنه|عام|يناير|فبراير|مارس|ابريل|مايو|يونيو|يوليو|اغسطس|سبتمبر|اكتوبر|نوفمبر|ديسمبر)/.test(t))){toast('🔍 '+A.label+': '+A.val,false);if(A.h)location.hash=A.h;return}}catch(e){}
+   try{const A=typeof ai_ask==='function'&&ai_ask(text);if(A&&!NEW.test(t)&&(/(^| )(رصيد|كام|كم|اجمالي|عدد|صافي)( |$)/.test(t)||/(مبيعات|ايرادات|مصروفات|مصاريف|ربح|ارباح|ضريبه|مشتريات)/.test(t)&&/(شهر|يوم|نهارده|انهارده|امبارح|امس|اسبوع|سنه|عام|يناير|فبراير|مارس|ابريل|مايو|يونيو|يوليو|اغسطس|سبتمبر|اكتوبر|نوفمبر|ديسمبر)/.test(t))){toast('🔍 '+A.label+': '+A.val,false);say(A.label.replace(' · ',' ')+' '+A.val.replace('ر.س','ريال'));if(A.h)location.hash=A.h;return}}catch(e){}
    let page=null;for(const[k,l]of entries()){const L=nw(l).trim();if((' '+t+' ').includes(' '+L+' ')&&(!page||L.length>page[1].length))page=[k,L]}
    const rec=findRec(t);
    // الأولوية: اسم صريح لسجل (منتج/صنف...) أطول من اسم الصفحة
-   if(rec&&(!page||rec.n.trim().length>=page[1].length||rec.sc>=100&&page[1].length<5)){toast('🎙️ '+rec.k+': '+rec.name);if(rec.go)rec.go();location.hash=rec.h;render();return}
+   if(rec&&(!page||rec.n.trim().length>=page[1].length||rec.sc>=100&&page[1].length<5)){toast('🎙️ '+rec.k+': '+rec.name);say('حاضر، فتحتلك '+rec.name);if(rec.go)rec.go();location.hash=rec.h;render();return}
    if(!page){const w=t.split(' ');for(const[k,l]of entries()){const lw=nw(l).trim().split(' ');const hit=lw.filter(x=>x.length>2&&w.includes(x)).length;if(hit&&(!page||hit>page[2]))page=[k,l,hit]}}
-   if(page){toast('🎙️ '+text);location.hash=page[0];if(NEW.test(t))setTimeout(()=>{const b=document.querySelector('#main [data-act=new], #main [data-act=sd-new], #main .head .btns>button:not(.ghost)');if(b)b.click()},500);return}
-   if(rec){toast('🎙️ '+rec.k+': '+rec.name);if(rec.go)rec.go();location.hash=rec.h;render();return}
+   if(page){toast('🎙️ '+text);say(NEW.test(t)?'تمام، بفتحلك واحدة جديدة':'حاضر، اتفضل');location.hash=page[0];if(NEW.test(t))setTimeout(()=>{const b=document.querySelector('#main [data-act=new], #main [data-act=sd-new], #main .head .btns>button:not(.ghost)');if(b)b.click()},500);return}
+   if(rec){toast('🎙️ '+rec.k+': '+rec.name);say('حاضر، فتحتلك '+rec.name);if(rec.go)rec.go();location.hash=rec.h;render();return}
    // آخر حل: نكتبها في البحث ونعرض النتايج
-   const q=$('#gs-q');if(q){q.value=text.trim();q.dispatchEvent(new Event('input',{bubbles:true}));q.focus();const a=document.querySelector('#gs-d a');if(a){toast('🎙️ '+text+' — اختار من النتايج');return}}
-   toast('سمعت: "'+text+'" — مالقيتش حاجة بالاسم ده',true)}
+   const q=$('#gs-q');if(q){q.value=text.trim();q.dispatchEvent(new Event('input',{bubbles:true}));q.focus();const a=document.querySelector('#gs-d a');if(a){toast('🎙️ '+text+' — اختار من النتايج');say('لقيتلك كذا حاجة، اختار منهم');return}}
+   toast('سمعت: "'+text+'" — مالقيتش حاجة بالاسم ده',true);say('معلش، مالقيتش حاجة بالاسم ده')}
   let rec=null,on=false;
-  function start(){if(!SR){toast('المتصفح لا يدعم الأوامر الصوتية. استخدم Chrome أو Edge',true);return}rec=new SR();rec.lang='ar-SA';rec.continuous=true;rec.interimResults=false;
-   rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)act(e.results[i][0].transcript)};
-   rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){on=false;localStorage.removeItem('lotex.voice');paint();toast('اسمح للمتصفح باستخدام الميكروفون',true)}};
-   rec.onend=()=>{if(on)try{rec.start()}catch(e){}};on=true;localStorage.setItem('lotex.voice','1');try{rec.start()}catch(e){}paint();toast('المساعد الصوتي يستمع… قل اسم الصفحة، مثل: ميزان المراجعة أو فاتورة مبيعات جديدة')}
-  function stop(){on=false;localStorage.removeItem('lotex.voice');try{rec&&rec.stop()}catch(e){}paint();toast('أُوقف المساعد الصوتي')}
+  // لوحة المساعد: تبين إنه بيسمع، وتعرض الكلام، وتقول سبب أي خطأ، وفيها خانة كتابة لو المايك مش شغال
+  function vp(state,msg){let P=document.getElementById('vpanel');if(!P){document.body.insertAdjacentHTML('beforeend',`<div id="vpanel" hidden><div class="vp-h"><span class="vp-dot"></span><b id="vp-s"></b><button type="button" id="vp-x" aria-label="إغلاق">×</button></div><div id="vp-t" class="vp-t"></div><form id="vp-f"><input id="vp-i" placeholder="أو اكتب هنا: كورتادو، ميزان المراجعة…" autocomplete="off"><button type="submit">افتح</button></form></div>`);P=document.getElementById('vpanel');
+    document.getElementById('vp-x').onclick=()=>{if(on)stop();P.hidden=true};document.getElementById('vp-f').onsubmit=e=>{e.preventDefault();const i=document.getElementById('vp-i');const v=i.value.trim();if(v){vp('done','«'+v+'»');act(v);i.value=''}}}
+   P.hidden=false;P.dataset.st=state;document.getElementById('vp-s').textContent={listen:'بسمعك… قول اللي عايز تفتحه',hear:'سامعك…',done:'تمام',err:'المايك مش شغال',off:'المساعد متوقف'}[state]||'';if(msg!=null)document.getElementById('vp-t').textContent=msg}
+  let fails=0,heard=0;
+  const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+  async function start(){if(!SR){vp('err','المتصفح ده ما بيدعمش التعرف على الصوت. افتح البرنامج من Google Chrome أو Microsoft Edge، أو اكتب في الخانة تحت.');return}
+   if(location.protocol==='file:'){vp('err','المايك محتاج البرنامج يتفتح من الموقع (https). اكتب في الخانة تحت.');return}
+   try{if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){const st=await navigator.mediaDevices.getUserMedia({audio:true});st.getTracks().forEach(t=>t.stop())}}catch(e){const n=e&&e.name;vp('err',n==='NotFoundError'?'مالقيتش ميكروفون متوصل بالجهاز. وصّل مايك أو سماعة بمايك وجرب تاني.':inFrame?'المايك مقفول جوه النافذة دي. افتح البرنامج من الموقع مباشرة: waelhefnawy34-crypto.github.io/lotex-console وجرب تاني، أو اكتب هنا.':'المتصفح مانع المايك. اضغط على علامة القفل 🔒 جنب العنوان فوق ← الميكروفون ← سماح، وبعدين جرب تاني. ولو Windows مانعه: الإعدادات ← الخصوصية ← الميكروفون ← اسمح للتطبيقات.');return}
+   rec=new SR();rec.lang='ar-EG';rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=3;fails=0;
+   rec.onstart=()=>{vp('listen','');if(!heard)say('أيوه، سامعك. قول عايز تفتح إيه')};
+   rec.onresult=e=>{let it='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal){const alts=[...r].map(x=>x.transcript.trim()).filter(Boolean);heard++;fails=0;vp('done','«'+alts[0]+'»');act(alts[0])}else it+=r[0].transcript}if(it)vp('hear',it)};
+   rec.onerror=e=>{const er=e.error;if(er==='no-speech'||er==='aborted')return;fails++;
+    const M={'not-allowed':'المتصفح مانع المايك. اضغط علامة القفل 🔒 جنب العنوان ← الميكروفون ← سماح.','service-not-allowed':'المتصفح مانع خدمة التعرف على الصوت. جرب من Google Chrome.','audio-capture':'مالقيتش ميكروفون شغال. اتأكد إن المايك متوصل ومش مستخدم في برنامج تاني.','network':'خدمة التعرف على الصوت محتاجة إنترنت، والاتصال بيها فشل. اتأكد من النت أو جرب من Chrome.','language-not-supported':'اللغة العربية مش مدعومة في المتصفح ده. جرب من Chrome.'};
+    vp('err',M[er]||('حصل خطأ في المايك: '+er));if(er!=='network'||fails>2){on=false;localStorage.removeItem('lotex.voice');paint()}};
+   rec.onend=()=>{if(on&&fails<3){try{rec.start()}catch(e){}}else{on=false;paint();const P=document.getElementById('vpanel');if(P&&P.dataset.st!=='err')vp('off')}};
+   on=true;localStorage.setItem('lotex.voice','1');try{rec.start()}catch(e){vp('err','المايك مش راضي يشتغل: '+e.message)}paint()}
+  function stop(){on=false;localStorage.removeItem('lotex.voice');try{rec&&rec.stop()}catch(e){}paint();const P=document.getElementById('vpanel');if(P)P.hidden=true}
+  document.head.insertAdjacentHTML('beforeend',`<style>#vpanel{position:fixed;top:76px;left:24px;width:min(360px,calc(100vw - 32px));background:#fff;border:1px solid #e0e7ff;border-radius:18px;box-shadow:0 18px 40px #1e1b4b33;z-index:1000;padding:12px 14px}#vpanel .vp-h{display:flex;align-items:center;gap:8px}#vpanel .vp-h b{flex:1;font-size:14px}#vp-x{background:none!important;color:#64748b!important;border:0!important;font-size:20px;min-height:0;padding:0 6px;box-shadow:none!important}.vp-dot{width:12px;height:12px;border-radius:50%;background:#94a3b8}#vpanel[data-st=listen] .vp-dot,#vpanel[data-st=hear] .vp-dot{background:#ef4444;animation:vpp 1s infinite}#vpanel[data-st=done] .vp-dot{background:#22c55e}#vpanel[data-st=err] .vp-dot{background:#f59e0b}#vpanel[data-st=err] .vp-t{color:#b45309}@keyframes vpp{50%{box-shadow:0 0 0 8px #ef444433}}.vp-t{margin:8px 0;font-size:15px;min-height:20px;color:#3730a3;line-height:1.6}#vp-f{display:flex;gap:6px}#vp-f input{flex:1;min-width:0}#vp-f button{min-height:0;padding:6px 12px}#hmic.on{background:#ef4444!important;color:#fff!important}#hmic.on svg path{fill:#fff}</style>`);
   const paint=()=>{const b=document.getElementById('hmic');if(b){b.classList.toggle('on',on);b.title=on?'المساعد الصوتي يستمع — اضغط للإيقاف':'المساعد الصوتي'}};
   window.__lxVoice={act,start,stop};
   const mic=()=>{if(document.getElementById('hmic'))return;const bell=document.getElementById('bell');if(!bell)return;const s=document.createElement('span');s.className='hpop hmicw';s.innerHTML='<button id="hmic" class="ib" type="button" title="المساعد الصوتي" aria-label="المساعد الصوتي"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path fill="#000" d="M12 15a4 4 0 0 0 4-4V5a4 4 0 0 0-8 0v6a4 4 0 0 0 4 4zm7-4a7 7 0 0 1-6 6.9V21h3v2H8v-2h3v-3.1A7 7 0 0 1 5 11h2a5 5 0 0 0 10 0z"/></svg></button>';bell.parentNode.insertBefore(s,bell);s.firstChild.onclick=()=>on?stop():start();paint()};
   {const _r=render;render=function(){const x=_r.apply(this,arguments);try{mic()}catch(e){}return x}}
-  if(localStorage.getItem('lotex.voice')==='1'&&SR)setTimeout(()=>{try{start()}catch(e){}},1500)}
+  }
 
  // ================= الإدخال الذكي + اسأل دفاترك =================
  const AI_NUM=s=>String(s||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/٫/g,'.').replace(/٬/g,',').replace(/ـ/g,'');
