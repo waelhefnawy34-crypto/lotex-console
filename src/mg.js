@@ -1329,3 +1329,19 @@ document.addEventListener('click',e=>{if(!e.target.closest('[data-act=chpw]')||!
  <div class="btns"><button type="submit">حفظ</button><button type="button" class="ghost" data-act="close">إغلاق</button></div></form>`;dlgSize('sm');d.showModal();setTimeout(()=>$('#pw1').focus(),0);
  $('#pwfrm').onsubmit=async ev=>{ev.preventDefault();const a=$('#pw1').value,b=$('#pw2').value,er=$('#pwerr');if(a.length<6){er.textContent='كلمة المرور لازم تكون 6 أحرف على الأقل';return}if(a!==b){er.textContent='كلمتا المرور غير متطابقتين';return}
   er.textContent='جارٍ الحفظ…';try{await SBX.changePassword(a);d.close();toast('تم تغيير كلمة المرور. استخدمها في الدخول القادم')}catch(x){er.textContent='تعذّر التغيير: '+(x.message||x)}}},true);
+
+/* ===== التكلفة الثابتة للمنتج: حقل ظاهر عند اختيار "تكلفة ثابتة" + قسم في صفحة المنتج ===== */
+{const F=(CRUD.products.fields||[]).find(f=>f.k==='fcost');if(F){delete F.adv;F.h='تكلفة المنتج للوحدة. تُستخدم بدل تكلفة المكونات عند اختيار طريقة حساب التكلفة: تكلفة ثابتة';F.l='التكلفة الثابتة (ر.س)'}
+ const sync=()=>{const s=document.getElementById('f-costMethod'),f=document.getElementById('f-fcost');if(!s||!f)return;const opts=[...s.options].map(o=>o.value);if(!opts.includes('ingredients'))return;
+  const w=f.closest('label,.fld,.field,div');if(w)w.style.display=s.value==='fixed'?'':'none';if(s.value==='fixed'&&w)f.required=true;else f.required=false};
+ document.addEventListener('change',e=>{if(e.target.id==='f-costMethod')sync()});
+ const _of=openForm;openForm=function(){const r=_of.apply(this,arguments);try{sync()}catch(e){}return r};
+ const _pp=productPage;productPage=function(id){let h=_pp(id);const p=byId('products',id);if(!p)return h;const fixed=p.costMethod==='fixed';
+  const body=fixed?`<div class="kvs" style="padding:14px 16px;display:flex;gap:28px;flex-wrap:wrap"><div><small class="muted">التكلفة الثابتة للوحدة</small><div style="font-size:20px;font-weight:800">${money(+p.fcost||0)}</div></div><div><small class="muted">نسبة التكلفة من السعر</small><div style="font-size:20px;font-weight:800">${pct(p.price?(+p.fcost||0)/p.price*100:0)}</div></div><div><small class="muted">الربح للوحدة</small><div style="font-size:20px;font-weight:800">${money((+p.price||0)-(+p.fcost||0))}</div></div></div><p class="muted" style="padding:0 16px 14px;margin:0">تكلفة المنتج في الطلبات والتقارير = التكلفة الثابتة. المكونات (إن وجدت) تُخصم من المخزون فقط.</p>`
+   :`<p class="muted" style="padding:14px 16px;margin:0">التكلفة محسوبة من المكونات. لتحديد تكلفة ثابتة بدلها اضغط «تحديد تكلفة ثابتة».</p>`;
+  const sec=section('التكلفة',body,`<button class="sm ghost" data-act="pp-fcost" data-id="${p.id}">${fixed?'تعديل التكلفة الثابتة':'تحديد تكلفة ثابتة'}</button>`);
+  const i=h.indexOf('<div class="card list"><div class="lt"><h3 class="lth">المكونات</h3>');h=i>=0?h.slice(0,i)+sec+h.slice(i):h+sec;
+  if(fixed)h=h.replace(/(<[^>]*>)تكلفة المكونات(<)/,'$1التكلفة الثابتة$2');return h};
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-act=pp-fcost]');if(!b)return;e.stopPropagation();const p=byId('products',b.dataset.id);if(!p)return;
+  openForm('التكلفة الثابتة · '+esc(p.name),[{k:'costMethod',l:'طريقة حساب التكلفة',t:'sel',req:1,o:()=>[['fixed','تكلفة ثابتة'],['ingredients','من المكونات']]},{k:'fcost',l:'التكلفة الثابتة (ر.س)',t:'num',h:'تكلفة الوحدة الواحدة من المنتج'}],{costMethod:p.costMethod||'ingredients',fcost:p.fcost||''},v=>{p.costMethod=v.costMethod;p.fcost=+v.fcost||0;if(p.costMethod==='fixed'&&!(p.fcost>0))throw new Error('أدخل التكلفة الثابتة');p.updated=localStamp();persist('products');toast('تم حفظ التكلفة');render()})},true);
+}
