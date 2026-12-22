@@ -384,6 +384,17 @@ VIEWS.pos=function(){const ub=userBranches();if(!cart.branch||!byId('branches',c
    <div class="pxbtn"><button class="ghost" data-act="hold"${d.lines.length?'':' disabled'}>تعليق</button><button class="ghost" data-act="cclear"${d.lines.length?'':' disabled'}>إلغاء</button><button class="pay" data-act="checkout"${d.lines.length?'':' disabled'}>الدفع <b>${money(d.total)}</b></button></div></aside></div></div>`};
 
 /* ===== تصنيفات المخزون منفصلة عن تصنيفات المنيو ===== */
+// الموردون: الأصناف المرتبطة وعمليات الشراء والمرتجعات
+{const supItems=id=>{const s=new Set(S.items.filter(i=>!i.deleted&&i.supplier===id).map(i=>i.id));for(const p of S.purchasing||[])if(p.supplier===id)for(const l of p.lines||[])if(l.item)s.add(l.item);return s};
+ const itemSups=it=>{const s=new Set(it.supplier?[it.supplier]:[]);for(const p of S.purchasing||[])if(p.supplier&&(p.lines||[]).some(l=>l.item===it.id))s.add(p.supplier);return [...s]};
+ const pc=(id,ret)=>(S.purchasing||[]).filter(p=>p.supplier===id&&((p.type==='مرتجع للمورد')===ret)).length;
+ const lnk=(n,act,id,t)=>n?`<a href="#" class="numlnk" data-act="${act}" data-id="${id}" title="${t}">${n}</a>`:'0';
+ const c=CRUD.suppliers;if(c&&!c.cols.some(x=>x[0]==='الأصناف المرتبطة'))c.cols.push(['الأصناف المرتبطة',r=>supItems(r.id).size,null,r=>lnk(supItems(r.id).size,'supitems',r.id,'عرض أصناف المورد')],['عمليات الشراء',r=>pc(r.id,false),null,r=>lnk(pc(r.id,false),'suppur',r.id,'عرض عمليات الشراء')],['المرتجعات',r=>pc(r.id,true),null,r=>lnk(pc(r.id,true),'supret',r.id,'عرض المرتجعات للمورد')]);
+ {const _f=CRUD.items.flt;CRUD.items.flt=()=>_f().map(d=>d.k==='supplier'?{...d,get:itemSups}:d)}
+ document.addEventListener('click',e=>{const a=e.target.closest('[data-act=supitems],[data-act=suppur],[data-act=supret]');if(!a)return;e.preventDefault();e.stopPropagation();const id=a.dataset.id,t=a.dataset.act;
+  if(t==='supitems'){ui.flt.items={supplier:id};ui.tabs.items=0;location.hash='items'}
+  else{const T=(CRUD.purchasing.tabs||[]).map(x=>x[0]);ui.flt.purchasing={supplier:id};ui.tabs.purchasing=Math.max(0,T.indexOf(t==='supret'?'مرتجع للمورد':'الشراء'));location.hash='purchasing'}
+  render()},true)}
 document.addEventListener('click',e=>{const a=e.target.closest('[data-act=catitems]');if(!a)return;e.preventDefault();e.stopPropagation();ui.flt.items={cat:a.dataset.id};ui.tabs.items=0;location.hash='items';render()},true);
 CRUD.icats={title:'تصنيفات المخزون',one:'تصنيف',add:'إنشاء تصنيف',soft:1,io:1,tabs:[['الكل',r=>!r.deleted],['محذوف',r=>r.deleted]],
  cols:[['الاسم',r=>r.name],['الرقم المرجعي',r=>r.code||'—'],['مواد المخزون',r=>S.items.filter(p=>!p.deleted&&p.cat===r.id).length,null,r=>{const n=S.items.filter(p=>!p.deleted&&p.cat===r.id).length;return n?`<a href="#items" class="numlnk" data-act="catitems" data-id="${r.id}" title="عرض مواد التصنيف">${n}</a>`:'0'}],['تم الإنشاء',r=>r.created||'—']],
