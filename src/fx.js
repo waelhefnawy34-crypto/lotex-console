@@ -86,7 +86,7 @@ function fxSync(D){const M=D.m,O=D.o||[];const fx=S.meta.fx||(S.meta.fx={map:{}}
  }finally{NOINV=false;GUARD_OFF--}
  // stock: Foodics also records purchases, transfers, waste and counts; post the difference so Lotex shows the same levels
  if(M.levels&&Object.keys(M.levels).length){const real={};Object.entries(M.levels).forEach(([bi,rows])=>rows.forEach(([ii,q])=>{if(ii>=0)real[B[bi]+'|'+items[ii].id]=(+q||0)*items[ii].factor}));
-  const have={};for(const m of S.moves){const k=m.branch+'|'+m.item;have[k]=(have[k]||0)+m.qty}
+  const have={};for(const m of S.moves){if(m.type==='sinv')continue;const k=m.branch+'|'+m.item;have[k]=(have[k]||0)+m.qty}
   let ref='';const date=localStamp();const lb=new Set(Object.keys(M.levels).map(bi=>B[bi]));
   for(const b of lb)for(const it of items){const k=b+'|'+it.id;const d=r3((real[k]||0)-(have[k]||0));if(Math.abs(d)>1e-6){ref=ref||nextRef('FX');S.moves.push({id:uid(),date,branch:b,item:it.id,qty:d,cost:it.cost,type:'fxsync',ref});st.adj++;ch.add('moves')}}}
  fx.last=localStamp();fx.lastStats=st;fx.lastDay=D.day||'';(fx.log||(fx.log=[])).push({at:fx.last,day:fx.lastDay,...st});if(fx.log.length>60)fx.log.splice(0,fx.log.length-60);

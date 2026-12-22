@@ -79,11 +79,11 @@ table.jl td,table.jl th{padding:6px;white-space:nowrap}table.jl select{min-width
   // حركات المخزون: تكلفة المبيعات يوميًا، والهدر والجرد والتعديلات بالمستند
   const SKIP=['purchase','supplier-return','production','production-use','transfer-out','transfer-in','transfer-back'];const CNT={waste:'waste',count:'var',adjust:'adj',opening:'opening'};const mg={};
   for(const m of S.moves){if(SKIP.includes(m.type))continue;const d=day(m.date);if(!ok(d))continue;const v=(+m.qty||0)*(+m.cost||0);if(!v)continue;
-   const cogs=m.type==='sale'||m.type==='return';const k=cogs?'cogs~'+m.branch+'~'+d:(m.type in CNT?m.type:'adjust')+'~'+m.branch+'~'+m.ref;const g=mg[k]||(mg[k]={v:0,d,b:m.branch,ref:m.ref,t:cogs?'cogs':(m.type in CNT?m.type:'adjust')});g.v+=v;if(d<g.d)g.d=d}
+   const cogs=m.type==='sale'||m.type==='return'||m.type==='sinv';const k=m.type==='sinv'?'cogs~'+m.branch+'~'+d+'~'+m.ref:cogs?'cogs~'+m.branch+'~'+d:(m.type in CNT?m.type:'adjust')+'~'+m.branch+'~'+m.ref;const g=mg[k]||(mg[k]={v:0,d,b:m.branch,ref:m.ref,t:cogs?'cogs':(m.type in CNT?m.type:'adjust')});g.v+=v;if(d<g.d)g.d=d}
   const docLink=(t,ref)=>{const k={waste:'waste',count:'counts',adjust:'qadjust'}[t];if(!k)return'';const r=(S[k]||[]).find(x=>x.ref===ref);return r?'doc/'+k+'/'+r.id:''};
   for(const k in mg){const g=mg[k];const v=r2(g.v);if(!v)continue;const c=g.t==='cogs'?mapAcc('cogs'):mapAcc(CNT[g.t]||'adj');const inv=mapAcc('inv');
-   const memo=g.t==='cogs'?'تكلفة مبيعات يوم '+g.d:SRC[g.t==='adjust'?'adjust':g.t]+' '+(g.ref||'');
-   out.push(mk('A~'+k,g.t==='cogs'?'COGS-'+(brCode(g.b)||'B')+'-'+g.d.replace(/-/g,''):(g.ref||'INV')+(g.t==='cogs'?'':''),g.d,g.b,memo,g.t==='cogs'?'cogs':g.t,g.t==='cogs'?'':docLink(g.t,g.ref),v>0?[[inv,v,0],[c,0,v]]:[[c,-v,0],[inv,0,-v]]))}
+   const sv=g.t==='cogs'&&k.split('~').length>3;const memo=sv?'تكلفة بضاعة فاتورة '+g.ref:g.t==='cogs'?'تكلفة مبيعات يوم '+g.d:SRC[g.t==='adjust'?'adjust':g.t]+' '+(g.ref||'');
+   out.push(mk('A~'+k,sv?'COGS-'+g.ref:g.t==='cogs'?'COGS-'+(brCode(g.b)||'B')+'-'+g.d.replace(/-/g,''):(g.ref||'INV')+(g.t==='cogs'?'':''),g.d,g.b,memo,g.t==='cogs'?'cogs':g.t,g.t==='cogs'?'':docLink(g.t,g.ref),v>0?[[inv,v,0],[c,0,v]]:[[c,-v,0],[inv,0,-v]]))}
   // المنتجات ذات التكلفة الثابتة: الفرق بين التكلفة الثابتة وقيمة المكونات المخصومة يُحمّل على تكلفة المبيعات يوميًا
   {const fx={};for(const o of S.orders){if(o.status!=='تم'&&o.status!=='مرتجع')continue;const d=day(o.date);const ot=o.type||'محلي';
     for(const l of o.lines||[]){if(l.kind!=='product')continue;const pr=byId('products',l.pid);if(!pr||pr.costMethod!=='fixed')continue;let ing=0;try{ing=usageCost(lineUsage(l,ot))}catch(e){}const df=r2((+l.cost||0)-ing);if(!df)continue;
@@ -1407,7 +1407,7 @@ table.jl td,table.jl th{padding:6px;white-space:nowrap}table.jl select{min-width
   return out.filter(x=>!pkey||x.party===pkey)}}
  // موقف هيئة الزكاة (المرحلة الأولى): فحص الحقول الإلزامية
  function sd_z(k,d){const co=S.meta.co||{};const p=party(d.party);const out=[];if(!/^3\d{13}3$/.test(co.vat||''))out.push('الرقم الضريبي للمنشأة ناقص أو غير صحيح');if(!co.name)out.push('اسم المنشأة ناقص');
-  if(d.itype==='b2b'){if(!p||!String(p.r.vat||'').trim())out.push('الرقم الضريبي للعميل ناقص');if(!p||!(p.r.address||p.r.city))out.push('عنوان العميل ناقص')}
+  if(d.itype==='b2b'){if(!p||!String(p.r.vat||'').trim())out.push('الرقم الضريبي للعميل ناقص');if(p)for(const x of ctMissing(p.r))if(!/الرقم الضريبي/.test(x))out.push(x+' للعميل ناقص')}
   if(['cn','dn'].includes(SDK[k].kind)&&!d.reason)out.push('سبب الإشعار ناقص');return out}
  const sd_st=(k,d,o)=>{const kind=SDK[k].kind;if(kind==='rec')return d.active===false?'متوقف':'نشط';if(d.status==='ملغاة')return 'ملغاة';
   if((kind==='inv'||kind==='dn'||kind==='open')&&d.status==='معتمدة')return o&&o.rem<=0.004?'مدفوع':'بانتظار السداد';
@@ -1457,7 +1457,7 @@ table.jl td,table.jl th{padding:6px;white-space:nowrap}table.jl select{min-width
     if(d.status==='معتمدة'){try{sd_check(ik,d);Object.assign(d,{approved:localStamp(),approvedBy:'تلقائي',uuid:uuid4()})}catch(x){d.status='مسودة'}}C(ik).push(d);const dt=new Date(r.next);if(r.freq==='w')dt.setDate(dt.getDate()+7);else dt.setMonth(dt.getMonth()+({m:1,q:3,y:12}[r.freq]||1));r.next=localDate(dt);n++;g++}
    if(n)persist(rk,ik,'meta')}}return n}
  function sd_check(k,d){const K=SDK[k];const lock=ACFG().lock;if(lock&&d.date<=lock)throw new Error('الفترة حتى '+lock+' مقفلة');const t=sd_tot(d);if(!(t.total>0))throw new Error('الإجمالي لازم يكون أكبر من صفر');
-  if(K.s==='s'&&d.itype==='b2b'&&['inv','cn','dn'].includes(K.kind)){const p=party(d.party);if(!p||!String(p.r.vat||'').trim())throw new Error('الفاتورة الضريبية B2B لازم يكون للعميل رقم ضريبي. ضيفه في بيانات العميل أو اختار مبسطة B2C')}
+  if(K.s==='s'&&d.itype==='b2b'&&['inv','cn','dn'].includes(K.kind)){const p=party(d.party);if(!p)throw new Error('اختر العميل');const mm=ctMissing(p.r);if(mm.length)throw new Error('بيانات العميل غير مستوفية للفاتورة الضريبية B2B. الناقص: '+mm.join('، ')+'. كمّلها من صفحة العميل أو اختر مبسطة B2C')}
   if(K.kind==='cn'&&d.inv){const o=openItems(sd_side(k)).find(x=>x.doc===sd_inv(K.s)+':'+d.inv);if(o&&t.total>o.rem+0.004)throw new Error('مبلغ الإشعار ('+am0(t.total)+') أكبر من المتبقي على الفاتورة ('+am0(o.rem)+')')}
   if(K.kind==='inv')for(const l of d.lines||[])if(l.adv){const ak=K.s+'adv';const a=C(ak).find(x=>x.id===l.adv);const u=-(+l.qty||0)*(+l.price||0);if(!a||a.status!=='معتمدة')throw new Error('الدفعة المقدمة المخصومة غير موجودة');if(u>sd_advRem(ak,a,d.id)+0.004)throw new Error('المخصوم من الدفعة '+a.ref+' أكبر من المتبقي منها ('+am0(sd_advRem(ak,a,d.id))+')')}}
  // ---------- نموذج المستند (فاتورة / إشعار / عرض / أمر / مكرر) ----------
@@ -1547,7 +1547,7 @@ table.jl td,table.jl th{padding:6px;white-space:nowrap}table.jl select{min-width
    (kind==='cn'||kind==='dn')?['الفاتورة الأصلية',d.inv?`<a href="#${sd_inv(s)}/${d.inv}" dir="ltr">${esc(sd_invRef(s,d.inv))}</a>`:'—']:null,(kind==='cn'||kind==='dn')?['سبب الإصدار',esc(d.reason||'—')]:null,
    d.supRef?['رقم فاتورة المورد',esc(d.supRef)]:null,d.memo?['المرجع',esc(d.memo)]:null,d.branch?['الفرع',esc(brName(d.branch))]:null,['الحالة',sd_tag(st)],ZK&&d.status==='معتمدة'?['موقف هيئة الزكاة',z.length?`<span class="fxst bad">غير مطابقة: ${esc(z.join('، '))}</span>`:'<span class="fxst ok">مطابقة · المرحلة الأولى</span>']:null,
    d.billed?['الفاتورة',`<a href="#${sd_inv(s)}/${d.billed}" dir="ltr">${esc(sd_invRef(s,d.billed))}</a>`]:null,d.recOf?['من فاتورة مكررة','نعم']:null].filter(Boolean);
-  const buyer=[[sd_who(s),`<a href="#contacts/${esc(d.party)}">${esc(pName(d.party))}</a>`],(s==='p'||d.itype==='b2b'||p.r.vat)?['الرقم الضريبي',`<span dir="ltr">${esc(p.r.vat||'—')}</span>`]:null,p.r.cr?['السجل التجاري',esc(p.r.cr)]:null,(p.r.address||p.r.city)?['العنوان',esc([p.r.address,p.r.city].filter(Boolean).join('، '))]:null,p.r.phone?['الهاتف',`<span dir="ltr">${esc(p.r.phone)}</span>`]:null].filter(Boolean);
+  const buyer=[[sd_who(s),`<a href="#contacts/${esc(d.party)}">${esc(pName(d.party))}</a>`],(s==='p'||d.itype==='b2b'||p.r.vat)?['الرقم الضريبي',`<span dir="ltr">${esc(p.r.vat||'—')}</span>`]:null,p.r.cr?['السجل التجاري',esc(p.r.cr)]:null,ctAddr(p.r)?['العنوان الوطني',esc(ctAddr(p.r))]:null,p.r.country&&p.r.country!=='المملكة العربية السعودية'?['الدولة',esc(p.r.country)]:null,p.r.phone?['الهاتف',`<span dir="ltr">${esc(p.r.phone)}</span>`]:null].filter(Boolean);
   const vs=C('vouchers').filter(v=>v.status!=='ملغى'&&(v.alloc||[]).some(a=>a.doc===k+':'+d.id));const cns=kind==='inv'?C(s+'cn').filter(x=>x.inv===d.id&&x.status!=='ملغاة'):[];const ads=kind==='inv'?C(s+'advn').filter(x=>x.status==='معتمدة'&&(x.alloc||[]).some(a=>a.doc===k+':'+d.id)):[];
   const lines=`<table class="acx sdl"><thead><tr><th>#</th><th>الوصف</th><th class="n">الكمية</th><th class="n">سعر الوحدة</th><th class="n">الخصم</th><th class="n">المبلغ الخاضع للضريبة</th><th class="n">نسبة الضريبة</th><th class="n">مبلغ الضريبة</th><th class="n">الإجمالي شامل الضريبة</th></tr></thead><tbody>${d.lines.map((l,i)=>{const n=r2((+l.qty||0)*(+l.price||0)-(+l.disc||0));const tx=r2(n*(+l.vat||0)/100);return `<tr><td>${i+1}</td><td class="nm">${esc(l.desc||'')}<small class="muted"> · ${esc(accLabel(l.acc))}</small></td><td class="n">${num(l.qty)}</td><td class="n">${am0(l.price)}</td><td class="n">${am(l.disc)}</td><td class="n">${am0(n)}</td><td class="n">${num(l.vat||0)}%</td><td class="n">${am0(tx)}</td><td class="n">${am0(n+tx)}</td></tr>`}).join('')}</tbody></table>`;
   const disc=d.lines.reduce((a,l)=>a+(+l.disc||0),0);
@@ -1628,6 +1628,65 @@ table.jl td,table.jl th{padding:6px;white-space:nowrap}table.jl select{min-width
       window.open('mailto:'+encodeURIComponent(p.r.email||'')+'?subject='+encodeURIComponent(sub)+'&body='+encodeURIComponent(body),'_blank');if(canAcc()){d.sent=d.sent||localStamp();persist(k)}render();break}
     }break}
   }}catch(x){toast(x.message||String(x),true)}});
+ // ---------- المبيعات التجارية: خصم المخزون من مركز التكلفة + بيانات جهة الاتصال الضريبية ----------
+ function ctAddr(r){r=r||{};const a=[r.bno?'مبنى '+r.bno:'',r.street,r.district,r.city,r.postal?'الرمز البريدي '+r.postal:'',r.addNo?'الرقم الإضافي '+r.addNo:''].filter(Boolean).join('، ');return a||[r.address,r.city].filter(Boolean).join('، ')}
+ function ctMissing(r){r=r||{};const m=[];if(!/^3\d{13}3$/.test(String(r.vat||'').replace(/\s/g,'')))m.push('الرقم الضريبي (15 رقمًا يبدأ وينتهي بـ 3)');if(!/^\d{10}$/.test(String(r.cr||'').trim()))m.push('السجل التجاري (10 أرقام)');
+  if(!String(r.bno||'').trim())m.push('رقم المبنى');if(!String(r.street||'').trim())m.push('الشارع');if(!String(r.district||'').trim())m.push('الحي');if(!String(r.city||'').trim())m.push('المدينة');if(!/^\d{5}$/.test(String(r.postal||'').trim()))m.push('الرمز البريدي (5 أرقام)');return m}
+ const CT_F=[['vat','الرقم الضريبي',1,'15 رقمًا يبدأ وينتهي بـ 3'],['cr','رقم السجل التجاري',1,'10 أرقام'],['bno','رقم المبنى',1],['street','الشارع'],['district','الحي'],['city','المدينة'],['postal','الرمز البريدي',1,'5 أرقام'],['addNo','الرقم الإضافي',1],['country','الدولة'],['bank','اسم البنك'],['iban','رقم الآيبان',1,'SA + 22 رقمًا'],['address','عنوان إضافي']];
+ for(const e of ['customers','suppliers'])if(CRUD[e]&&CRUD[e].fields)for(const[k,l,,h]of CT_F)if(!CRUD[e].fields.some(x=>x.k===k))CRUD[e].fields.push({k,l,h,adv:1});
+ const ctFile=(k,l,v)=>`<label>${l}<span class="ig"><input type="file" id="cf-${k}" accept="image/*,application/pdf">${v?`<a class="btn sm ghost" href="${v}" target="_blank" rel="noopener">عرض المرفق</a><label class="chk"><input type="checkbox" id="cf-${k}-rm"> حذف</label>`:''}</span></label>`;
+ const readF=el=>new Promise((ok,no)=>{const f=el&&el.files&&el.files[0];if(!f)return ok(null);if(f.size>600*1024)return no(new Error('حجم المرفق "'+f.name+'" أكبر من 600 كيلوبايت'));const rd=new FileReader();rd.onload=()=>ok(rd.result);rd.onerror=()=>no(new Error('تعذّرت قراءة الملف'));rd.readAsDataURL(f)});
+ ctDlg=function(id){need('act.acc');const r=id?C('contacts').find(x=>x.id===id):{isCustomer:true,country:'المملكة العربية السعودية'};const d=$('#dlg');form=null;
+  const f=(k,l,t,h)=>`<label>${l}${h?` <small class="muted">${h}</small>`:''}<input id="cf-${k}" value="${esc(r[k]||'')}"${t?' dir="ltr"':''}></label>`;
+  const miss=ctMissing(r);
+  d.innerHTML=`<form id="ctfrm" class="fdlg"><h2>${id?'تعديل جهة اتصال':'إضافة جهة اتصال'}</h2>
+  <h3 class="lth">البيانات الأساسية</h3><div class="grid">${f('name','الاسم')}${f('nameEn','الاسم بالإنجليزية',1)}<label>المجموعة<select id="cf-group"><option value="">بدون</option>${C('cgroups').map(g=>`<option value="${g.id}"${g.id===r.group?' selected':''}>${esc(g.name)}</option>`).join('')}</select></label>
+  <label class="chk"><input type="checkbox" id="cf-isCustomer"${r.isCustomer?' checked':''}> عميل</label><label class="chk"><input type="checkbox" id="cf-isSupplier"${r.isSupplier?' checked':''}> مورد</label><label class="chk"><input type="checkbox" id="cf-isEmployee"${r.isEmployee?' checked':''}> موظف</label>
+  ${f('phone','الهاتف',1)}${f('email','البريد الإلكتروني',1)}<label>مدة السداد (أيام)<input type="number" id="cf-terms" value="${+r.terms||0}"></label></div>
+  <h3 class="lth">بيانات الفاتورة الضريبية (B2B) <span id="cf-stat" class="fxst ${miss.length?'bad':'ok'}">${miss.length?'غير مستوفية':'مستوفية'}</span></h3><div class="grid">${f('vat','الرقم الضريبي',1,'15 رقمًا')}${f('cr','السجل التجاري',1,'10 أرقام')}${ctFile('vatCert','شهادة التسجيل الضريبي',r.vatCert)}${ctFile('crDoc','صورة السجل التجاري',r.crDoc)}</div>
+  <h3 class="lth">العنوان الوطني</h3><div class="grid">${f('bno','رقم المبنى',1)}${f('street','الشارع')}${f('district','الحي')}${f('city','المدينة')}${f('postal','الرمز البريدي',1)}${f('addNo','الرقم الإضافي',1)}${f('country','الدولة')}${f('address','عنوان إضافي')}</div>
+  <h3 class="lth">الحساب البنكي</h3><div class="grid">${f('bank','اسم البنك')}${f('iban','رقم الآيبان',1)}${f('accName','اسم صاحب الحساب')}</div>
+  <div class="grid">${f('notes','ملاحظات')}</div><p class="muted" id="cf-miss">${miss.length?'الناقص لإصدار فاتورة ضريبية B2B: '+esc(miss.join('، ')):'البيانات مستوفية لإصدار فاتورة ضريبية B2B.'}</p>
+  <div class="btns"><button type="submit">حفظ</button><button type="button" class="ghost" data-act="close">إلغاء</button></div></form>`;dlgSize('lg');d.showModal();
+  const KS=['name','nameEn','group','phone','email','vat','cr','bno','street','district','city','postal','addNo','country','address','bank','iban','accName','notes'];
+  const rv=()=>{const v={};KS.forEach(k=>v[k]=$('#cf-'+k).value.trim());v.vat=v.vat.replace(/\s/g,'');v.iban=v.iban.replace(/\s/g,'').toUpperCase();return v};
+  $('#ctfrm').oninput=()=>{const m=ctMissing(rv());$('#cf-stat').className='fxst '+(m.length?'bad':'ok');$('#cf-stat').textContent=m.length?'غير مستوفية':'مستوفية';$('#cf-miss').textContent=m.length?'الناقص لإصدار فاتورة ضريبية B2B: '+m.join('، '):'البيانات مستوفية لإصدار فاتورة ضريبية B2B.'};
+  $('#ctfrm').onsubmit=async e=>{e.preventDefault();try{const v=rv();['isCustomer','isSupplier','isEmployee'].forEach(k=>v[k]=$('#cf-'+k).checked);v.terms=+$('#cf-terms').value||0;
+   if(!v.name)throw new Error('أدخل الاسم');if(!v.isCustomer&&!v.isSupplier&&!v.isEmployee)throw new Error('اختر نوعًا واحدًا على الأقل');
+   if(v.vat&&!/^3\d{13}3$/.test(v.vat))throw new Error('الرقم الضريبي لازم يكون 15 رقمًا يبدأ وينتهي بـ 3');if(v.iban&&!/^SA\d{22}$/.test(v.iban))throw new Error('رقم الآيبان لازم يبدأ بـ SA وبعده 22 رقمًا');
+   for(const k of ['vatCert','crDoc']){const u=await readF($('#cf-'+k));if(u)v[k]=u;else if($('#cf-'+k+'-rm')&&$('#cf-'+k+'-rm').checked)v[k]=''}
+   let x=id?C('contacts').find(y=>y.id===id):null;if(x)Object.assign(x,v);else{x={id:uid(),created:localStamp(),createdBy:ME,...v};C('contacts').push(x)}
+   persist('contacts');d.close();toast('تم الحفظ');location.hash='contacts/'+pk('contacts',x.id);render()}catch(x){toast(x.message,true)}}};
+ {const _cp=contactPage;contactPage=function(key){const h=_cp(key);const p=party(key);if(!p||!p.isC&&!p.isS)return h;const m=ctMissing(p.r);
+  const row=(l,v)=>v?`<div><span>${l}</span><b>${v}</b></div>`:'';
+  const card=`<div class="card"><h3 class="lth">بيانات الفاتورة الضريبية <span class="fxst ${m.length?'bad':'ok'}">${m.length?'غير مستوفية':'مستوفية لفاتورة B2B'}</span></h3><div class="info">${row('الرقم الضريبي',p.r.vat?`<span dir="ltr">${esc(p.r.vat)}</span>`:'—')}${row('السجل التجاري',esc(p.r.cr||'—'))}${row('العنوان الوطني',esc(ctAddr(p.r)||'—'))}${row('الدولة',esc(p.r.country||''))}${row('البنك',esc(p.r.bank||''))}${row('الآيبان',p.r.iban?`<span dir="ltr">${esc(p.r.iban)}</span>`:'')}${row('شهادة التسجيل الضريبي',p.r.vatCert?`<a href="${p.r.vatCert}" target="_blank" rel="noopener">عرض</a>`:'')}${row('صورة السجل التجاري',p.r.crDoc?`<a href="${p.r.crDoc}" target="_blank" rel="noopener">عرض</a>`:'')}</div>${m.length?`<p class="muted">الناقص: ${esc(m.join('، '))}</p>`:''}</div>`;
+  const i=h.indexOf('<div class="card"');return i<0?h+card:h.slice(0,i)+card+h.slice(i)}}
+ if(typeof TYPE==='object'){TYPE.sinv='فاتورة مبيعات تجارية'}
+ // سطر الفاتورة: اختيار صنف من المخزون
+ const SDI=['sinv','scn'];
+ const sdItemOpts=sel=>`<option value="">بدون صنف (خدمة)</option>`+S.items.filter(i=>!i.deleted||i.id===sel).map(i=>`<option value="${i.id}"${i.id===sel?' selected':''}>${esc((i.sku||i.code?(i.sku||i.code)+' · ':'')+i.name)}</option>`).join('');
+ {const _l=sd_line;sd_line=function(k,l){const h=_l(k,l);if(!SDI.includes(k))return h;return h.replace('<td><input class="dl-desc"',`<td><select class="dl-item">${sdItemOpts(l.item)}</select></td><td><input class="dl-desc"`)}}
+ {const _d=sd_dlg;sd_dlg=function(k,id,pre,seed){const r=_d.apply(this,arguments);if(!SDI.includes(k))return r;const fm=$('#dfrm');if(!fm)return r;
+  fm.querySelector('thead tr').insertAdjacentHTML('afterbegin','<th>الصنف (من المخزون)</th>');
+  const br=$('#df-branch');if(br){const lab=br.closest('label')||br.parentElement;const t=lab&&[...lab.childNodes].find(n=>n.nodeType===3&&n.textContent.trim());if(t)t.textContent=k==='scn'?'المخزن المُرتجع إليه':'مركز التكلفة (المخزن المخصوم منه)';
+   br.options[0].textContent='بدون مخزن (خدمات فقط)';const upd=()=>{const b=br.value;fm.querySelectorAll('#df-lines tr').forEach(tr=>{const s=tr.querySelector('.dl-item');let n=tr.querySelector('.dl-stk');if(!n){n=document.createElement('small');n.className='dl-stk muted';n.style.display='block';s.after(n)}const it=s.value&&byId('items',s.value);n.textContent=it?(b?'المتاح: '+num(stock(it.id,b))+' '+(it.unit||it.sunit||''):'اختر المخزن'):''})};
+   fm.addEventListener('change',e=>{if(e.target.classList.contains('dl-item')){const it=byId('items',e.target.value);const tr=e.target.closest('tr');if(it){const ds=tr.querySelector('.dl-desc');if(!ds.value.trim()||S.items.some(x=>x.name===ds.value.trim()))ds.value=it.name;const pr=tr.querySelector('.dl-price');if(!pr.value&&+it.price)pr.value=it.price}if(!br.value&&BR)br.value=BR}upd()},true);
+   new MutationObserver(upd).observe($('#df-lines'),{childList:true});upd()}
+  const sub=fm.onsubmit;fm.onsubmit=ev=>{try{const ok=ev.submitter?ev.submitter.dataset.ok:'0';const rows=[...fm.querySelectorAll('#df-lines tr')].filter(tr=>tr.querySelector('.dl-desc').value.trim()||+tr.querySelector('.dl-price').value).map(tr=>tr.querySelector('.dl-item')?tr.querySelector('.dl-item').value:'');
+    const b=$('#df-branch')?$('#df-branch').value:'';if(rows.some(Boolean)&&!b)throw new Error('اختر مركز التكلفة (المخزن اللي هيتخصم منه الصنف)');
+    if(k==='sinv'&&ok==='1'&&cfg('stock').noNeg){const need={};fm.querySelectorAll('#df-lines tr').forEach(tr=>{const s=tr.querySelector('.dl-item');if(s&&s.value)need[s.value]=(need[s.value]||0)+(+tr.querySelector('.dl-qty').value||0)});const old=id?S.moves.filter(m=>m.type==='sinv'&&m.ref===(C(k).find(x=>x.id===id)||{}).ref):[];
+     for(const it in need){const have=stock(it,b)-old.filter(m=>m.item===it&&m.branch===b).reduce((s,m)=>s+m.qty,0);if(need[it]>have+1e-9)throw new Error('الكمية المتاحة من '+nameOf('items',it)+' في '+brName(b)+' هي '+num(have)+' فقط')}}
+    SDI.pend={rows,k,id};sub(ev)}catch(x){ev.preventDefault();toast(x.message,true)}finally{SDI.pend=null}};
+  return r}}
+ // ربط الأصناف بالمستند عند الحفظ ثم مزامنة حركات المخزون
+ function sdStock(){let ch=false;const want=new Map();
+  for(const k of SDI)for(const d of C(k)){if(d.status!=='معتمدة'||!d.branch)continue;const sg=k==='sinv'?-1:1;for(const l of d.lines||[]){if(!l.item||!(+l.qty>0))continue;const key=d.ref+'|'+l.item;const w=want.get(key)||{ref:d.ref,item:l.item,branch:d.branch,date:d.date,qty:0};w.qty+=sg*(+l.qty);want.set(key,w)}}
+  const have=new Map();for(const m of S.moves)if(m.type==='sinv')have.set(m.ref+'|'+m.item,m);
+  for(const[key,m]of have){const w=want.get(key);if(!w){S.moves.splice(S.moves.indexOf(m),1);ch=true}else if(Math.abs(w.qty-m.qty)>1e-9||w.branch!==m.branch||String(m.date).slice(0,10)!==w.date){m.qty=r3(w.qty);m.branch=w.branch;m.date=w.date+String(m.date).slice(10);ch=true}}
+  for(const[key,w]of want)if(!have.has(key)){const it=byId('items',w.item);S.moves.push({id:uid(),date:w.date+localStamp().slice(10),branch:w.branch,item:w.item,qty:r3(w.qty),cost:it?+it.cost||0:0,type:'sinv',ref:w.ref});ch=true}
+  return ch}
+ {const _p=persist;persist=function(...keys){const pd=SDI.pend;if(pd&&keys.includes(pd.k)){const L=C(pd.k);const d=pd.id?L.find(x=>x.id===pd.id):L[L.length-1];if(d&&d.lines)d.lines.forEach((l,i)=>{if(pd.rows[i])l.item=pd.rows[i];else delete l.item});SDI.pend=null}
+   if(keys.some(k=>SDI.includes(k))&&sdStock()&&!keys.includes('moves'))keys.push('moves');return _p.apply(this,keys)}}
  window.__lx.acc={autoEntries,entries,balances,ensureCoa,mapAcc,payAcc};
  try{render()}catch(e){console.error(e)}
 }
