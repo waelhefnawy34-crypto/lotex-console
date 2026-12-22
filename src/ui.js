@@ -77,7 +77,7 @@ function otxRows(){const m={};for(const x of S.moves){if(x.type!=='sale'&&x.type
 const moveTable=r=>{const mv=S.moves.filter(m=>m.ref===r.moveRef&&m.type===r.moveType);return{head:['الاسم','كود التعريف','الوحدة','الكمية','تكلفة الوحدة','إجمالي التكلفة'],rows:mv.map(m=>[nameOf('items',m.item),iCode(m.item),iUnit(m.item),num(m.qty),money(m.cost),money(Math.abs(m.qty*m.cost))]),foot:['الإجمالي','','','','',money(mv.reduce((a,m)=>a+Math.abs(m.qty*m.cost),0))]}};
 const CRUD={
  customers:{title:'العملاء',one:'عميل',add:'إضافة عميل',soft:1,io:1,tabs:[['الكل',r=>!r.deleted],['لديه طلبات',r=>!r.deleted&&custOrders(r.id)>0],['لديه رصيد سالب',r=>!r.deleted&&r.balance<0],['في القائمة السوداء',r=>!r.deleted&&r.black],['محذوف',r=>r.deleted]],
-  cols:[['الاسم',r=>r.name+(r.black?' (محظور)':'')],['الهاتف',r=>r.phone],['البريد الإلكتروني',r=>r.email],['إجمالي الطلبات',r=>custOrders(r.id)],['آخر طلب',r=>lastOrder(r.id)],['رصيد الحساب',r=>money(r.balance)]],
+  cols:[['الاسم',r=>r.name+(r.black?' (محظور)':'')],['الهاتف',r=>r.phone],['البريد الإلكتروني',r=>r.email],['إجمالي الطلبات',r=>custOrders(r.id),null,r=>{const n=custOrders(r.id);return n?`<a href="#orders" class="numlnk" data-act="custord" data-id="${r.id}" title="عرض طلبات العميل">${n}</a>`:'0'}],['آخر طلب',r=>lastOrder(r.id)],['رصيد الحساب',r=>money(r.balance)]],
   fields:[{k:'name',l:'الاسم',req:1,h:'الاسم الكامل للعميل'},{k:'phone',l:'رقم الهاتف',h:'الرقم الخاص بالعميل'},{k:'email',l:'البريد الإلكتروني',h:'عنوان البريد الإلكتروني الخاص بالعميل'},{k:'notes',l:'ملاحظات العميل',t:'area',h:'سيتم عرض هذه الملاحظات في مركز الاتصال و تفاصيل العميل'},
    {k:'balance',l:'رصيد الحساب',t:'num',adv:1},{k:'credit',l:'الحساب الآجل مفعل',t:'chk',adv:1},{k:'black',l:'في القائمة السوداء',t:'chk',adv:1},{k:'tags',l:'الوسوم',t:'multi',o:tagOpts('العملاء'),adv:1}]},
  items:{title:'مواد المخزون',one:'مادة',add:'إنشاء مادة',soft:1,io:1,tabs:[['الكل',r=>!r.deleted],['مواد خام',r=>!r.deleted&&!(r.recipe||[]).length],['مواد مصنعة',r=>!r.deleted&&(r.recipe||[]).length],['أقل من الحد',r=>!r.deleted&&stock(r.id,BR)<r.min],['محذوف',r=>r.deleted]],
@@ -318,6 +318,8 @@ CRUD.cadjust.flt=()=>[fT('ref','الرقم المرجعي'),...fD('date','تار
 CRUD.otx.flt=()=>[fT('ref','الرقم المرجعي'),...fD('date','تاريخ العمل'),fS('type','النوع',stOpts('إستهلاك','مرتجع','هدر')),fS('branch','الفرع',BRO)];
 CRUD.spots.flt=()=>[fS('branch','الفرع',BRO),...fD('date','تاريخ العمل')];
 CRUD.sheets.flt=()=>[fT('ref','الرقم المرجعي'),fT('name','الاسم')];
+{const _od=orderDefs;orderDefs=function(){const d=_od();if(!d.some(x=>x.k==='customer'))d.push({k:'customer',l:'العميل',t:'sel',o:opts('customers')});return d}}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-act=custord]');if(!a)return;e.preventDefault();e.stopPropagation();ui.flt.orders={customer:a.dataset.id};ui.tabs.orders=0;location.hash='orders';render()},true);
 CRUD.customers.flt=()=>[fT('name','الاسم'),fT('phone','الهاتف'),fT('email','البريد الإلكتروني'),fS('tags','الوسم',tagOpts('العملاء'),r=>r.tags||[]),fY('hasO','لديه طلبات',r=>custOrders(r.id)>0),fY('black','في القائمة السوداء'),fY('credit','الحساب الآجل مفعل'),DEL,UPD];
 CRUD.categories.flt=()=>[fT('name','الاسم'),fT('code','الرقم المرجعي'),DEL,UPD];
 CRUD.modifiers.flt=()=>[fT('name','الاسم'),fT('code','الرقم المرجعي'),UPD];
