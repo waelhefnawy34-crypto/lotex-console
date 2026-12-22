@@ -23,7 +23,7 @@ table.jl td,table.jl th{padding:6px;white-space:nowrap}table.jl select{min-width
   ['1105','ذمم العملاء','asset','11',0,'ar'],['1106','المخزون','asset','11',0,'inv'],['1107','ضريبة القيمة المضافة - المدخلات','asset','11',0,'vatin'],['1108','مصروفات مدفوعة مقدمًا','asset','11',0],
   ['12','الأصول الثابتة','asset','1',1],['1201','المعدات والأجهزة','asset','12',0],['1202','الأثاث والديكور','asset','12',0],['1203','مجمع الإهلاك','asset','12',0,'',1],
   ['2','الخصوم','liab','',1],['21','الخصوم المتداولة','liab','2',1],
-  ['2101','الموردون','liab','21',0,'ap'],['2102','ضريبة القيمة المضافة - المخرجات','liab','21',0,'vatout'],['2103','رواتب مستحقة','liab','21',0],['2104','مصروفات مستحقة','liab','21',0],
+  ['2101','الموردون','liab','21',0,'ap'],['2102','ضريبة القيمة المضافة - المخرجات','liab','21',0,'vatout'],['2103','رواتب مستحقة','liab','21',0],['2104','مصروفات مستحقة','liab','21',0],['2120','مقابل التكلفة الثابتة للمنتجات','liab','21',0,'fixedc'],
   ['3','حقوق الملكية','equity','',1],['3101','رأس المال','equity','3',0,'capital'],['3102','جاري المالك','equity','3',0],['3103','الأرباح المبقاة','equity','3',0,'retained'],['3104','أرصدة افتتاحية','equity','3',0,'opening'],
   ['4','الإيرادات','rev','',1],['4101','مبيعات الطعام والمشروبات','rev','4',0,'sales'],['4102','خصومات المبيعات','rev','4',0,'disc',1],['4103','مردودات المبيعات','rev','4',0,'ret',1],
   ['4104','رسوم التوصيل','rev','4',0,'fee'],['4105','رسوم الخدمة والرسوم الأخرى','rev','4',0,'chg'],['4106','إيرادات أخرى','rev','4',0],
@@ -35,9 +35,9 @@ table.jl td,table.jl th{padding:6px;white-space:nowrap}table.jl select{min-width
  const DT=['asset','cogs','exp'];
  const MAPK=[['cash','النقدية (الصندوق)'],['bank','البنك'],['card','مدفوعات البطاقات ومدى'],['apps','مستحقات تطبيقات التوصيل'],['ar','ذمم العملاء (البيع الآجل)'],['inv','المخزون'],['vatin','ضريبة المدخلات (المشتريات)'],['ap','الموردون'],
   ['vatout','ضريبة المخرجات (المبيعات)'],['sales','إيراد المبيعات'],['disc','خصومات المبيعات'],['ret','مردودات المبيعات'],['fee','رسوم التوصيل'],['chg','الرسوم الأخرى على الطلب'],
-  ['cogs','تكلفة البضاعة المباعة'],['waste','الهدر'],['var','فروقات الجرد'],['adj','تعديلات الكمية'],['freight','التكلفة الإضافية على المشتريات'],['opening','الأرصدة الافتتاحية للمخزون'],['round','فروقات التقريب']];
+  ['cogs','تكلفة البضاعة المباعة'],['waste','الهدر'],['var','فروقات الجرد'],['adj','تعديلات الكمية'],['freight','التكلفة الإضافية على المشتريات'],['opening','الأرصدة الافتتاحية للمخزون'],['round','فروقات التقريب'],['fixedc','مقابل التكلفة الثابتة للمنتجات']];
  const accId=c=>'acc-'+c;
- function ensureCoa(){if(!S.accounts)S.accounts=[];if(!S.journals)S.journals=[];if(S.accounts.length)return;
+ function ensureCoa(){if(!S.accounts)S.accounts=[];if(!S.journals)S.journals=[];if(S.accounts.length){if(!S.accounts.some(a=>a.sys==='fixedc')&&S.accounts.some(a=>a.id==='acc-21')){S.accounts.push({id:'acc-2120',code:'2120',name:'مقابل التكلفة الثابتة للمنتجات',type:'liab',parent:'acc-21',group:false,sys:'fixedc',contra:false,active:true});try{persist('accounts')}catch(e){}}return}
   S.accounts=COA0.map(([code,name,type,par,g,sys,contra])=>({id:accId(code),code,name,type,parent:par?accId(par):'',group:!!g,sys:sys||'',contra:!!contra,active:true}))}
  const A=()=>{ensureCoa();return S.accounts};
  const acc=id=>A().find(a=>a.id===id);
@@ -84,6 +84,11 @@ table.jl td,table.jl th{padding:6px;white-space:nowrap}table.jl select{min-width
   for(const k in mg){const g=mg[k];const v=r2(g.v);if(!v)continue;const c=g.t==='cogs'?mapAcc('cogs'):mapAcc(CNT[g.t]||'adj');const inv=mapAcc('inv');
    const memo=g.t==='cogs'?'تكلفة مبيعات يوم '+g.d:SRC[g.t==='adjust'?'adjust':g.t]+' '+(g.ref||'');
    out.push(mk('A~'+k,g.t==='cogs'?'COGS-'+(brCode(g.b)||'B')+'-'+g.d.replace(/-/g,''):(g.ref||'INV')+(g.t==='cogs'?'':''),g.d,g.b,memo,g.t==='cogs'?'cogs':g.t,g.t==='cogs'?'':docLink(g.t,g.ref),v>0?[[inv,v,0],[c,0,v]]:[[c,-v,0],[inv,0,-v]]))}
+  // المنتجات ذات التكلفة الثابتة: الفرق بين التكلفة الثابتة وقيمة المكونات المخصومة يُحمّل على تكلفة المبيعات يوميًا
+  {const fx={};for(const o of S.orders){if(o.status!=='تم'&&o.status!=='مرتجع')continue;const d=day(o.date);const ot=o.type||'محلي';
+    for(const l of o.lines||[]){if(l.kind!=='product')continue;const pr=byId('products',l.pid);if(!pr||pr.costMethod!=='fixed')continue;let ing=0;try{ing=usageCost(lineUsage(l,ot))}catch(e){}const df=r2((+l.cost||0)-ing);if(!df)continue;
+     const add=(dd,v)=>{if(!ok(dd))return;const k=o.branch+'~'+dd;fx[k]=(fx[k]||0)+v};add(d,df);if(o.status==='مرتجع'&&!o.wasted)add(day(o.returned||o.date),-df)}}
+   for(const k in fx){const v=r2(fx[k]);if(!v)continue;const[b,d]=k.split('~');const c=mapAcc('cogs'),f=mapAcc('fixedc');if(!f)continue;out.push(mk('A~fxc~'+k,'FXC-'+(brCode(b)||'B')+'-'+d.replace(/-/g,''),d,b,'التكلفة الثابتة للمنتجات يوم '+d,'cogs','',v>0?[[c,v,0],[f,0,v]]:[[f,-v,0],[c,0,-v]]))}}
   // المشتريات ومرتجعات الموردين بالمستند
   for(const p of S.purchasing||[]){if(p.status!=='مغلق')continue;const d=day(p.date||p.sent);if(!ok(d))continue;const L0=typeof poTotal==='function'?poTotal(p):0,tx=+p.tax||0,ex=+p.extra||0,tot=L0+tx+ex;if(!tot)continue;
    const sn=nameOf('suppliers',p.supplier);const ret=p.type==='مرتجع للمورد';
