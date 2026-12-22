@@ -1687,6 +1687,8 @@ table.jl td,table.jl th{padding:6px;white-space:nowrap}table.jl select{min-width
   return ch}
  {const _p=persist;persist=function(...keys){const pd=SDI.pend;if(pd&&keys.includes(pd.k)){const L=C(pd.k);const d=pd.id?L.find(x=>x.id===pd.id):L[L.length-1];if(d&&d.lines)d.lines.forEach((l,i)=>{if(pd.rows[i])l.item=pd.rows[i];else delete l.item});SDI.pend=null}
    if(keys.some(k=>SDI.includes(k))&&sdStock()&&!keys.includes('moves'))keys.push('moves');return _p.apply(this,keys)}}
+ // أزرار التنقل (data-act=go على زر): ui.js بيتجاهل الأزرار، فننقل هنا
+ document.addEventListener('click',e=>{const b=e.target.closest('button[data-act="go"]');if(b&&b.dataset.h&&!b.disabled){e.preventDefault();location.hash=b.dataset.h}});
  window.__lx.acc={autoEntries,entries,balances,ensureCoa,mapAcc,payAcc};
  try{render()}catch(e){console.error(e)}
 }
