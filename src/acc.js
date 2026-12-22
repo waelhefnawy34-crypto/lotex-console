@@ -1905,6 +1905,31 @@ table.jl td,table.jl th{padding:6px;white-space:nowrap}table.jl select{min-width
    case 'ai-rm':{const tb=$('#ap-lines');if(tb.rows.length>1)b.closest('tr').remove();ai_preview.tot();break}
   }}catch(x){toast(x.message||String(x),true)}});
  document.addEventListener('keydown',e=>{if(e.target.id==='ai-t'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#aifrm').requestSubmit()}});
+
+ // ================= منيو الفروع: منتجات لا تظهر في فروع معينة =================
+ const bm_br=()=>{const ub=userBranches();if(!cart.branch||!byId('branches',cart.branch)||(ub&&!ub.includes(cart.branch)))cart.branch=BR||(ub?ub[0]:(S.branches.filter(b=>!b.deleted)[0]||{}).id)||'';return cart.branch};
+ const bm_off=(x,b)=>!!b&&(x.offIn||[]).includes(b);
+ // الكاشير: يحسم الفرع قبل الفلترة، ويخفي الكومبو كمان
+ if(VIEWS.pos){const _v=VIEWS.pos;VIEWS.pos=function(...a){const b=bm_br();const kp=S.products,kc=S.combos;S.products=kp.filter(p=>!bm_off(p,b));S.combos=(kc||[]).filter(c=>!bm_off(c,b));try{return _v.apply(this,a)}finally{S.products=kp;S.combos=kc}}}
+ // منع الإضافة بالباركود أو البحث لمنتج مخفي في الفرع
+ {const _a=addProduct;addProduct=function(pid,...r){const p=byId('products',pid);if(p&&bm_off(p,bm_br()))return toast('المنتج «'+p.name+'» غير متاح في فرع '+brName(cart.branch),true);return _a.call(this,pid,...r)}}
+ function bm_open(){const brs=S.branches.filter(b=>!b.deleted);if(!brs.length)return toast('ما فيش فروع',true);const d=$('#dlg');form=null;
+  const cats=S.categories.filter(c=>!c.deleted);const P=S.products.filter(p=>!p.deleted);const groups=[...cats.map(c=>[c.id,c.name,P.filter(p=>p.cat===c.id)]),['','بدون تصنيف',P.filter(p=>!p.cat||!cats.some(c=>c.id===p.cat))],['~combo','وجبات الكومبو',(S.combos||[]).filter(c=>!c.deleted)]].filter(g=>g[2].length);
+  const cell=(x,b,kind)=>`<td class="c"><input type="checkbox" class="bm-x" data-k="${kind}" data-id="${x.id}" data-b="${b.id}"${bm_off(x,b.id)?'':' checked'}></td>`;
+  d.innerHTML=`<form id="bmfrm" class="fdlg"><h2>منيو الفروع</h2><div class="fcol"><p class="muted">علّم على الفرع اللي المنتج يظهر فيه في الكاشير. شيل العلامة عشان يختفي من الفرع ده. تقدر تعلّم تصنيف كامل مرة واحدة.</p>
+  <input id="bm-q" placeholder="ابحث عن منتج" style="max-width:320px">
+  <div class="scroll bmw"><table class="bmt"><thead><tr><th>المنتج</th>${brs.map(b=>`<th class="c">${esc(b.name)}<br><small class="muted" data-cnt="${b.id}"></small></th>`).join('')}</tr></thead><tbody>
+  ${groups.map(([gid,gn,list])=>{const kind=gid==='~combo'?'combos':'products';return `<tr class="bmg" data-g="${esc(gid)}"><th>${esc(gn)} <small class="muted">(${list.length})</small></th>${brs.map(b=>`<td class="c"><input type="checkbox" class="bm-g" data-g="${esc(gid)}" data-b="${b.id}" title="كل التصنيف"></td>`).join('')}</tr>`+list.map(x=>`<tr class="bmr" data-g="${esc(gid)}" data-n="${esc(x.name)}"><td>${esc(x.name)}${x.active===false?' <small class="muted">(غير نشط)</small>':''}</td>${brs.map(b=>cell(x,b,kind)).join('')}</tr>`).join('')}).join('')}
+  </tbody></table></div></div><div class="fbtns"><button type="submit">حفظ</button><button type="button" class="link" data-act="close">إلغاء</button></div></form>`;dlgSize('xl');d.showModal();
+  const sync=()=>{d.querySelectorAll('.bm-g').forEach(g=>{const xs=[...d.querySelectorAll(`.bmr[data-g="${CSS.escape(g.dataset.g)}"] .bm-x[data-b="${g.dataset.b}"]`)];const n=xs.filter(x=>x.checked).length;g.checked=n===xs.length;g.indeterminate=n>0&&n<xs.length});brs.forEach(b=>{const xs=[...d.querySelectorAll(`.bm-x[data-b="${b.id}"]`)];const el=d.querySelector(`[data-cnt="${b.id}"]`);if(el)el.textContent=xs.filter(x=>x.checked).length+' / '+xs.length})};sync();
+  $('#bmfrm').addEventListener('change',e=>{const g=e.target.closest('.bm-g');if(g)d.querySelectorAll(`.bmr[data-g="${CSS.escape(g.dataset.g)}"] .bm-x[data-b="${g.dataset.b}"]`).forEach(x=>{if(!x.closest('tr').hidden)x.checked=g.checked});sync()});
+  $('#bm-q').oninput=e=>{const q=e.target.value.trim();d.querySelectorAll('.bmr').forEach(r=>r.hidden=!!q&&!r.dataset.n.includes(q))};
+  $('#bmfrm').onsubmit=e=>{e.preventDefault();const M={};d.querySelectorAll('.bm-x').forEach(x=>{const k=x.dataset.k+':'+x.dataset.id;(M[k]=M[k]||{k:x.dataset.k,id:x.dataset.id,off:[]});if(!x.checked)M[k].off.push(x.dataset.b)});const ch=new Set();let n=0;
+   Object.values(M).forEach(({k,id,off})=>{const r=byId(k,id);if(!r)return;const keepOther=(r.offIn||[]).filter(b=>!brs.some(x=>x.id===b));const nw=[...keepOther,...off];if(JSON.stringify([...(r.offIn||[])].sort())!==JSON.stringify([...nw].sort())){r.offIn=nw;ch.add(k);n++}});
+   if(ch.size)persist(...ch);d.close();toast(n?'اتحفظ منيو الفروع ('+n+' منتج اتغير)':'ما فيش تغيير');render()}}
+ {const _r=render;render=function(...a){const x=_r.apply(this,a);try{if(route()==='products'&&can('products')){const h=document.querySelector('#main .head .btns,#main .head');if(h&&!h.querySelector('[data-act=bm-open]'))h.insertAdjacentHTML('afterbegin','<button type="button" class="ghost" data-act="bm-open">🏪 منيو الفروع</button>')}}catch(e){}return x}}
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-act="bm-open"]');if(b){e.preventDefault();try{bm_open()}catch(x){toast(x.message,true)}}});
+ document.head.insertAdjacentHTML('beforeend','<style>.bmw{max-height:60vh;overflow:auto}.bmt{width:100%}.bmt th,.bmt td{padding:8px 10px}.bmt .c{text-align:center;width:110px}.bmt thead th{position:sticky;top:0;background:#fff;z-index:1}.bmt .bmg th,.bmt .bmg td{background:#f1f5f9}.bmt input[type=checkbox]{width:18px;height:18px}</style>');
  window.__lx.acc={autoEntries,entries,balances,ensureCoa,mapAcc,payAcc};
  try{render()}catch(e){console.error(e)}
 }
