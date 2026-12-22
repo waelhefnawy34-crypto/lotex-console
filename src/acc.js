@@ -1797,7 +1797,7 @@ table.jl td,table.jl th{padding:6px;white-space:nowrap}table.jl select{min-width
   function stop(){on=false;localStorage.removeItem('lotex.voice');try{rec&&rec.stop()}catch(e){}paint();const P=document.getElementById('vpanel');if(P)P.hidden=true}
   document.head.insertAdjacentHTML('beforeend',`<style>#vpanel{position:fixed;top:76px;left:24px;width:min(360px,calc(100vw - 32px));background:#fff;border:1px solid #e0e7ff;border-radius:18px;box-shadow:0 18px 40px #1e1b4b33;z-index:1000;padding:12px 14px}#vpanel .vp-h{display:flex;align-items:center;gap:8px}#vpanel .vp-h b{flex:1;font-size:14px}#vp-x{background:none!important;color:#64748b!important;border:0!important;font-size:20px;min-height:0;padding:0 6px;box-shadow:none!important}.vp-dot{width:12px;height:12px;border-radius:50%;background:#94a3b8}#vpanel[data-st=listen] .vp-dot,#vpanel[data-st=hear] .vp-dot{background:#ef4444;animation:vpp 1s infinite}#vpanel[data-st=done] .vp-dot{background:#22c55e}#vpanel[data-st=err] .vp-dot{background:#f59e0b}#vpanel[data-st=err] .vp-t{color:#b45309}@keyframes vpp{50%{box-shadow:0 0 0 8px #ef444433}}.vp-t{margin:8px 0;font-size:15px;min-height:20px;color:#3730a3;line-height:1.6}#vp-f{display:flex;gap:6px}#vp-f input{flex:1;min-width:0}#vp-f button{min-height:0;padding:6px 12px}#hmic.on{background:#ef4444!important;color:#fff!important}#hmic.on svg path{fill:#fff}</style>`);
   const paint=()=>{const b=document.getElementById('hmic');if(b){b.classList.toggle('on',on);b.title=on?'المساعد الصوتي يستمع — اضغط للإيقاف':'المساعد الصوتي'}};
-  window.__lxVoice={act,start,stop};
+  window.__lxVoice={act,start,stop,findRec,recIndex,entries,nw,say,stopMain:()=>{if(on)stop()}};
   const mic=()=>{if(document.getElementById('hmic'))return;const bell=document.getElementById('bell');if(!bell)return;const s=document.createElement('span');s.className='hpop hmicw';s.innerHTML='<button id="hmic" class="ib" type="button" title="المساعد الصوتي" aria-label="المساعد الصوتي"><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path fill="#000" d="M12 15a4 4 0 0 0 4-4V5a4 4 0 0 0-8 0v6a4 4 0 0 0 4 4zm7-4a7 7 0 0 1-6 6.9V21h3v2H8v-2h3v-3.1A7 7 0 0 1 5 11h2a5 5 0 0 0 10 0z"/></svg></button>';bell.parentNode.insertBefore(s,bell);s.firstChild.onclick=()=>on?stop():start();paint()};
   {const _r=render;render=function(){const x=_r.apply(this,arguments);try{mic()}catch(e){}return x}}
   }
@@ -2000,6 +2000,82 @@ table.jl td,table.jl th{padding:6px;white-space:nowrap}table.jl select{min-width
   ai_rec.onend=()=>{clearTimeout(sil);btn.classList.remove('on');ai_rec=null;if(h&&/بسمعك/.test(h.textContent))h.textContent='';if(t.value.trim()&&t.value.trim()!==base)$('#aifrm').requestSubmit()};
   try{ai_rec.start()}catch(e){ai_rec=null;btn.classList.remove('on');blocked(e.message)}}
  document.head.insertAdjacentHTML('beforeend','<style>.aidlg .aibox .aimic{background:#fff!important;color:#4f46e5!important;border:1px solid #c7d2fe!important;min-width:56px!important;font-size:22px}.aidlg .aibox .aimic.on{background:#ef4444!important;color:#fff!important;animation:vpp 1s infinite}.aimh{font-size:12.5px;margin:6px 0 0}</style>');
+
+ // ================= البحث الذكي بالأوامر الصوتية =================
+ const CK={rec:null,sil:null,listening:false,sel:0,res:[]};
+ const ck_n=t=>AI_N(t).replace(/[\u064B-\u065F\u0670]/g,'').replace(/[؟?!.,،]/g,' ').replace(/\s+/g,' ').trim();
+ // الأوامر: بترجع true لو الكلام كان أمر واتنفذ
+ function ck_cmd(raw){const t=ck_n(raw);const inp=$('#ck-q');if(!t||!inp)return false;
+  if(/^(امسح|مسح|امسحي|امسحه|امسح الكل|امسح كله|امسح الكلام|شيل الكلام|فضي|نظف)$/.test(t)){inp.value='';ck_run();ck_say('تم المسح');return true}
+  if(/^(امسح|احذف|شيل) (اخر|آخر) (كلمه|كلمتين)$/.test(t)){const w=inp.value.trim().split(/\s+/);w.splice(-(/كلمتين/.test(t)?2:1));inp.value=w.join(' ');ck_run();return true}
+  if(/^(نفذ|تمام|اوك|اوكي|ok|خلاص|يلا|ابحث|دور|افتح|افتحه|افتحها|ادخل|موافق|اعتمد)$/.test(t)){ck_go(0);return true}
+  if(/^(اقفل|اغلق|اقفله|سكر|الغاء|إلغاء|خروج|كفايه)$/.test(t)){ck_close();return true}
+  if(/^(رجوع|ارجع|ورا|الصفحه اللي فاتت)$/.test(t)){ck_close();history.back();return true}
+  if(/^(اسكت|وقف|استني|ايقاف|وقف المايك|اقفل المايك)$/.test(t)){ck_stop();return true}
+  const m=t.match(/^(الاول|الاولي|التاني|الثاني|التانيه|الثانيه|التالت|الثالث|الرابع|الخامس|رقم (\d))$/);if(m){const map={الاول:0,الاولي:0,التاني:1,الثاني:1,التانيه:1,الثانيه:1,التالت:2,الثالث:2,الرابع:3,الخامس:4};ck_go(m[2]?+m[2]-1:map[m[1]]);return true}
+  const w=t.match(/^اكتب (.+)$/);if(w){inp.value=raw.trim().replace(/^اكتب\s+/,'');ck_run();return true}
+  return false}
+ const ck_say=m=>{try{window.__lxVoice&&window.__lxVoice.say(m)}catch(e){}};
+ const ck_isEntry=t=>/^(سجل|قيد|اشتريت|شريت|دفعت|صرفت|سددت|وردت|اودعت|استلمت|قبضت|حولت|سلفه|سلفة|المالك)/.test(t)&&/\d/.test(AI_NUM(t));
+ // النتايج: إجابة، أو قيد، أو سجلات وصفحات
+ function ck_run(){const inp=$('#ck-q'),R=$('#ck-r');if(!inp||!R)return;const q=inp.value.trim();const t=ck_n(q);const L=[];
+  if(t.length>=2){
+   if(ck_isEntry(t))L.push({ic:'✨',l:'سجّل قيد: «'+q+'»',s:'هجهز القيد وتراجعه قبل الحفظ',run:()=>{ck_close();ai_preview(ai_parse(q.replace(/^(سجل|قيد)\s+/,'')))}});
+   let A=null;try{A=ai_ask(q)}catch(e){}if(A)L.push({ic:'💡',l:A.label,v:A.val,s:A.sub,run:()=>{ck_close();location.hash=A.h}});
+   const V=window.__lxVoice;if(V){const tt=V.nw(q).trim();const qs=tt.replace(/^(افتح|روح|وريني|اعرض|صفحه|شاشه)\s+/,'');const seen=new Set();
+    const pages=V.entries().map(([k,l])=>({k,l,L:V.nw(l).trim()})).filter(x=>x.L&&(x.L.includes(qs)||qs.includes(x.L))).sort((a,b)=>Math.abs(a.L.length-qs.length)-Math.abs(b.L.length-qs.length));
+    const recs=V.recIndex().filter(r=>{const n=r.n.trim();return n.length>1&&(n.includes(qs)||qs.includes(n))}).sort((a,b)=>Math.abs(a.n.length-qs.length)-Math.abs(b.n.length-qs.length));
+    for(const r of recs.slice(0,8)){const key=r.h+r.name;if(seen.has(key))continue;seen.add(key);L.push({ic:'📦',l:r.name,s:r.k,run:()=>{ck_close();if(r.go)r.go();location.hash=r.h;render()}})}
+    for(const p of pages.slice(0,6)){const lbl=(NAV.flatMap(g=>g[1]||[]).find(e=>e[0]===p.k)||[])[1]||p.l;if(seen.has('p'+p.k))continue;seen.add('p'+p.k);L.push({ic:'📄',l:lbl,s:'صفحة',run:()=>{ck_close();location.hash=p.k}})}
+    if(!L.length)L.push({ic:'🎙️',l:'نفّذ: «'+q+'»',s:'هحاول أفهم الطلب وأفتحه',run:()=>{ck_close();V.act(q)}})}}
+  CK.res=L;CK.sel=0;R.innerHTML=L.length?L.map((x,i)=>`<button type="button" class="ckr${i===0?' on':''}" data-act="ck-go" data-i="${i}"><span class="cki">${x.ic}</span><span class="ckl"><b>${esc(x.l)}</b>${x.s?`<small>${esc(x.s)}</small>`:''}</span>${x.v?`<b class="ckv">${esc(x.v)}</b>`:''}<span class="ckn">${i<5?['الأول','التاني','التالت','الرابع','الخامس'][i]:''}</span></button>`).join(''):(q?'<p class="muted" style="padding:12px">مفيش نتايج</p>':`<div class="ckhelp"><b>جرب تقول أو تكتب:</b>${['رصيد البنك','مبيعات الشهر اللي فات','كورتادو','ميزان المراجعة','اشتريت حليب بـ 450 من البنك شامل الضريبة','كام صرفنا على الكهرباء في نوفمبر'].map(x=>`<button type="button" class="chip" data-act="ck-ex" data-v="${esc(x)}">${esc(x)}</button>`).join('')}<p class="muted">الأوامر: «امسح» يمسح الخانة · «امسح آخر كلمة» · «نفّذ» أو «افتح» يفتح أول نتيجة · «التاني» يفتح النتيجة التانية · «اكتب …» · «اقفل» · «رجوع» · «اسكت» يوقف المايك</p></div>`)}
+ function ck_go(i){const x=CK.res[i||0];if(!x){ck_say('لا توجد نتيجة');return}ck_stop();ck_say(x.v?x.l+' '+String(x.v).replace('ر.س','ريال'):'تفضل');x.run()}
+ function ck_open(q){try{window.__lxVoice&&window.__lxVoice.stopMain()}catch(e){}let D=$('#ckdlg');if(!D){document.body.insertAdjacentHTML('beforeend',`<dialog id="ckdlg" aria-label="البحث الذكي"><div class="ckh"><h2>🔍 بحث ذكي · اسأل دفاترك</h2><button type="button" class="ckx" data-act="ck-close" aria-label="إغلاق">✕</button></div>
+   <div class="ckbox"><input id="ck-q" autocomplete="off" placeholder="ابحث أو اسأل أو قول أمر: رصيد البنك · كورتادو · امسح · نفّذ"><button type="button" id="ck-mic" data-act="ck-mic" title="اتكلم (المايك بيستنى لحد ما تخلص)">🎙️</button></div>
+   <p class="muted ckst" id="ck-st">دوس 🎙️ واتكلم، والمايك هيفضل يسمع لحد ما تخلص. على Windows تقدر كمان تدوس Win + H وتتكلم في الخانة.</p><div id="ck-r" class="ckres"></div></dialog>`);D=$('#ckdlg');
+   const inp=$('#ck-q');let tm=null;inp.addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(()=>{const v=inp.value;const words=v.trim().split(/\s+/);
+     // لو الأمر اتقال بالإملاء (Win+H) في آخر الكلام
+     if(/^(امسح|مسح|اقفل|اغلق)$/.test(ck_n(v))&&ck_cmd(v))return;for(const n of [3,2,1]){if(words.length>n){const tail=words.slice(-n).join(' ');const before=words.slice(0,-n).join(' ');const save=inp.value;inp.value=before;if(ck_cmd(tail))return;inp.value=save}}ck_run()},700)});
+   inp.addEventListener('keydown',e=>{const n=CK.res.length;if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!n)return;CK.sel=(CK.sel+(e.key==='ArrowDown'?1:n-1))%n;D.querySelectorAll('.ckr').forEach((b,i)=>b.classList.toggle('on',i===CK.sel))}else if(e.key==='Enter'){e.preventDefault();ck_run();ck_go(CK.sel)}});
+   D.addEventListener('close',()=>ck_stop());D.addEventListener('click',e=>{if(e.target===D)ck_close()})}
+  $('#ck-q').value=q||'';ck_run();D.showModal();setTimeout(()=>$('#ck-q').focus(),30)}
+ function ck_close(){ck_stop();const D=$('#ckdlg');if(D&&D.open)D.close()}
+ function ck_stop(){clearTimeout(CK.sil);CK.listening=false;try{CK.rec&&CK.rec.stop()}catch(e){}CK.rec=null;const b=$('#ck-mic');if(b)b.classList.remove('on')}
+ async function ck_mic(){if(CK.listening)return ck_stop();const st=$('#ck-st');const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  const bad=m=>{if(st)st.innerHTML='⚠️ '+m+' <b>الحل:</b> دوس في الخانة وبعدين <b>Win + H</b> واتكلم، والأوامر زي «امسح» و«نفّذ» هتشتغل برضه.';$('#ck-q').focus()};
+  if(/ Claude\//.test(navigator.userAgent)||/Electron/.test(navigator.userAgent))return bad('تطبيق Claude قافل الميكروفون عن المواقع. افتح البرنامج من Chrome أو Edge عشان زر المايك يشتغل.');
+  if(!SR)return bad('المتصفح ده ما بيدعمش تحويل الكلام. استخدم Chrome أو Edge.');
+  try{const s=await navigator.mediaDevices.getUserMedia({audio:true});s.getTracks().forEach(x=>x.stop())}catch(e){return bad(e&&e.name==='NotFoundError'?'مفيش ميكروفون متوصل.':'المتصفح مانع الميكروفون: اضغط القفل 🔒 جنب العنوان ← الميكروفون ← سماح.')}
+  const r=new SR();CK.rec=r;CK.listening=true;r.lang='ar-EG';r.continuous=true;r.interimResults=true;const inp=$('#ck-q');let base=inp.value.trim();
+  const kick=()=>{clearTimeout(CK.sil);CK.sil=setTimeout(()=>{ck_stop();if(st)st.textContent='وقفت أسمع. دوس 🎙️ تاني لو عايز تكمل.'},7000)};kick();
+  $('#ck-mic').classList.add('on');if(st)st.textContent='🔴 بسمعك… اتكلم براحتك. قول «نفّذ» لما تخلص، أو «امسح» عشان تبدأ من الأول.';
+  r.onresult=e=>{kick();let interim='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal){const said=x[0].transcript.trim();if(!said)continue;
+     // الأمر لوحده أو في آخر الجملة
+     const words=said.split(/\s+/);let done=false;inp.value=base;if(ck_cmd(said)){base=inp.value.trim();done=true}else{for(const n of [3,2,1]){if(words.length>n){const tail=words.slice(-n).join(' ');inp.value=(base?base+' ':'')+words.slice(0,-n).join(' ');ck_run();if(ck_cmd(tail)){base=inp.value.trim();done=true;break}}}}
+     if(!done){base=((base?base+' ':'')+said).trim();inp.value=base;ck_run()}if(!CK.listening)return}else interim+=x[0].transcript}
+   if(interim)inp.value=((base?base+' ':'')+interim).trim()};
+  r.onerror=e=>{if(e.error==='no-speech'||e.error==='aborted')return;bad(e.error==='network'?'خدمة تحويل الكلام محتاجة إنترنت.':e.error==='not-allowed'?'المتصفح مانع الميكروفون.':'خطأ في الميكروفون: '+e.error);ck_stop()};
+  r.onend=()=>{if(CK.listening&&CK.rec===r){try{r.start()}catch(e){ck_stop()}}};
+  try{r.start()}catch(e){ck_stop();bad(e.message)}}
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-act^="ck-"]');if(!b)return;const a=b.dataset.act;
+  if(a==='ck-open'){e.preventDefault();ck_open()}else if(a==='ck-close')ck_close();else if(a==='ck-mic')ck_mic();else if(a==='ck-go')ck_go(+b.dataset.i);else if(a==='ck-ex'){$('#ck-q').value=b.dataset.v;ck_run();$('#ck-q').focus()}});
+ document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&(e.key==='k'||e.key==='K'||e.key==='ن')){e.preventDefault();ck_open()}});
+ // زر في الهيدر جنب البحث
+ {const _r=render;render=function(...a){const x=_r.apply(this,a);try{if(!$('#ckbtn')){const g=$('#gsearch');if(g)g.insertAdjacentHTML('afterend','<button type="button" id="ckbtn" data-act="ck-open" title="البحث الذكي بالصوت (Ctrl+K)">🎙️ بحث ذكي</button>')}}catch(e){}return x}}
+ window.__lxCk={open:ck_open,cmd:ck_cmd,run:ck_run,go:ck_go};
+ document.head.insertAdjacentHTML('beforeend',`<style>
+ #ckdlg{width:min(860px,calc(100vw - 24px));border:0;border-radius:22px;padding:20px 22px;box-shadow:0 30px 80px #0f172a55}#ckdlg::backdrop{background:#0f172a66}
+ #ckdlg[open]{display:block!important}#ckdlg>*{width:auto!important;max-width:none!important}#ckdlg .ckh h2{background:none!important;border:0!important;padding:0!important;width:auto!important;flex:1}#ckdlg .ckh h2::before{display:none!important}#ckdlg .ckx{position:static!important}#ckdlg .ckbox{flex-direction:row!important}#ckdlg .ckh{flex-direction:row!important;justify-content:space-between!important;text-align:start!important}#ckdlg .ckh h2{text-align:start!important;margin:0!important}
+ #ckdlg .ckh{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}#ckdlg .ckh h2{margin:0;font-size:20px}
+ #ckdlg .ckx{width:40px;height:40px;border-radius:50%;background:#dc2626!important;color:#fff!important;border:0!important;font-size:18px;min-height:0;padding:0}
+ .ckbox{display:flex;gap:10px}.ckbox input{flex:1;font-size:17px;padding:14px 16px;border:2px solid #16a34a;border-radius:14px}
+ #ck-mic{width:60px;border-radius:14px;background:#fff!important;border:2px solid #86efac!important;font-size:22px;min-height:0;color:#15803d!important}#ck-mic.on{background:#ef4444!important;border-color:#ef4444!important;animation:vpp 1s infinite}
+ .ckst{font-size:13px;margin:8px 2px 10px}.ckres{max-height:52vh;overflow:auto;display:flex;flex-direction:column;gap:6px}
+ .ckr{display:flex;align-items:center;gap:12px;text-align:start;background:#f8fafc!important;color:#0f172a!important;border:1px solid #e2e8f0!important;border-radius:14px!important;padding:10px 14px;min-height:0;box-shadow:none!important;font-weight:400}
+ .ckr.on,.ckr:hover{background:#eef2ff!important;border-color:#a5b4fc!important}.cki{font-size:20px}.ckl{flex:1;display:flex;flex-direction:column}.ckl small{color:#64748b}.ckv{font-size:18px;color:#3730a3}.ckn{font-size:11px;color:#94a3b8;min-width:40px}
+ .ckhelp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.ckhelp>b{width:100%}.ckhelp .chip{background:#f1f5f9!important;color:#334155!important;border:1px solid #e2e8f0!important;border-radius:999px!important;font-size:13px;padding:6px 12px;min-height:0;box-shadow:none!important}.ckhelp p{width:100%;font-size:12.5px;line-height:1.8}
+ #ckbtn{background:linear-gradient(135deg,#16a34a,#0d9488)!important;color:#fff!important;border:0!important;border-radius:999px!important;padding:6px 14px;min-height:0;font-weight:600;margin-inline-start:8px;white-space:nowrap}
+ </style>`);
  window.__lx.acc={autoEntries,entries,balances,ensureCoa,mapAcc,payAcc};
  try{render()}catch(e){console.error(e)}
 }
