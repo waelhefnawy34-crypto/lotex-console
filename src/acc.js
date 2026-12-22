@@ -1739,10 +1739,40 @@ table.jl td,table.jl th{padding:6px;white-space:nowrap}table.jl select{min-width
   const EXTRA=[['pos','الكاشير'],['pos','نقطه البيع'],['pos','الكاشير'],['dashboard','الرئيسيه'],['dashboard','الصفحه الرئيسيه'],['tb','الميزان'],['pl','الارباح والخسائر'],['bs','الميزانيه'],['sinv','فاتوره مبيعات'],['sinv','الفواتير'],['pinv','فاتوره مشتريات'],['waste','التالف'],['counts','الجرد'],['items','الاصناف'],['items','المواد'],['products','المنتجات'],['customers','العملاء'],['suppliers','الموردين'],['journals','القيود'],['vouchers','السندات'],['settings','الاعدادات'],['hremp','الموظفين'],['payruns','الرواتب'],['orders','الطلبات'],['transfers','التحويلات'],['productions','الانتاج'],['purchasing','الشراء'],['purchasing','المشتريات المخزنيه']];
   const entries=()=>{const L=[];try{for(const g of NAV)for(const e of g[1]||[])if(e&&e[0]&&e[1])L.push([e[0],e[1]])}catch(e){}return [...L,...EXTRA].map(([k,l])=>[k,nz(l)]).filter(x=>x[1])};
   const NEW=/(جديد|جديده|اضف|اضافه|انشئ|انشاء|افتح نموذج)/;
-  function act(text){const t=nz(text);if(!t)return;let best=null;for(const[k,l]of entries()){if(t.includes(l)&&(!best||l.length>best[1].length))best=[k,l]}
-   if(!best){const w=t.split(' ');for(const[k,l]of entries()){const lw=l.split(' ');const hit=lw.filter(x=>x.length>2&&w.includes(x)).length;if(hit&&(!best||hit>best[2]))best=[k,l,hit]}}
-   if(!best){toast('سمعت: "'+text+'" — لم أجد صفحة بهذا الاسم',true);return}
-   toast('🎙️ '+text);location.hash=best[0];if(NEW.test(t))setTimeout(()=>{const b=document.querySelector('#main [data-act=new], #main [data-act=sd-new], #main .head .btns>button:not(.ghost)');if(b)b.click()},500)}
+  // كل حاجة جوه البرنامج: الصفحات + المنتجات والأصناف والجهات والحسابات والفروع والموظفين والمستندات
+  const nw=t=>' '+nz(t).split(' ').map(w=>w.length>3?w.replace(/^(وال|بال|فال|لل|ال)/,''):w).join(' ')+' ';
+  const FILL=/^(افتح|افتحلي|افتح لي|روح|روح على|روحلي|وريني|اعرض|اعرضلي|ورينى|عايز|عاوز|ابغي|ابغى|ابي|ودّيني|وديني|خش|ادخل|دخلني|صفحه|شاشه|لي|علي|على|يا|لوتكس|من فضلك|لو سمحت)\b\s*/;
+  function recIndex(){const L=[];const add=(k,name,h,go)=>{if(name)L.push({k,n:nw(name),name,h,go})};const ok=x=>x&&!x.deleted;
+   (S.products||[]).filter(ok).forEach(p=>{add('منتج',p.name,'product/'+p.id);if(p.name2)add('منتج',p.name2,'product/'+p.id);if(p.code)add('منتج',p.code,'product/'+p.id)});
+   (S.combos||[]).filter(ok).forEach(c=>add('كومبو',c.name,'combos'));
+   (S.categories||[]).filter(ok).forEach(c=>add('تصنيف',c.name,'categories'));
+   (S.modifiers||[]).filter(ok).forEach(m=>add('إضافة',m.name,'modifiers'));
+   (S.items||[]).filter(ok).forEach(i=>{add('مادة مخزون',i.name,'item/'+i.id);if(i.code)add('مادة مخزون',i.code,'item/'+i.id)});
+   (S.branches||[]).filter(ok).forEach(b=>add('فرع',b.name,'branch/'+b.id));
+   try{parties().forEach(p=>add(p.isS&&!p.isC?'مورد':'عميل',p.name,'contacts/'+p.key))}catch(e){}
+   try{E().forEach(e=>add('موظف',e.name,'hremp/'+e.id))}catch(e){}
+   try{treeOrder().filter(a=>a.active!==false).forEach(a=>add('حساب',a.name,isBank(a)?'banks/'+a.id:'ledger',()=>{ui.acc.acc=a.id}))}catch(e){}
+   (S.users||[]).filter(ok).forEach(u=>add('مستخدم',u.name,'users'));
+   return L}
+  function findRec(t){const tt=' '+t+' ';let best=null;const w=t.split(' ').filter(x=>x.length>1);
+   for(const r of recIndex()){const n=r.n.trim();if(n.length<2)continue;let sc=0;if(tt.includes(' '+n+' '))sc=100+n.length;else{const nws=n.split(' ').filter(x=>x.length>1);const hit=nws.filter(x=>w.includes(x)).length;if(hit&&hit===nws.length)sc=50+n.length;else if(hit&&nws.length>1&&hit>=nws.length-1&&hit>=2)sc=20+hit}
+    if(sc&&(!best||sc>best.sc))best={...r,sc}}return best}
+  function act(text){let t=nw(text).trim();if(!t)return;let g;while((g=t.replace(FILL,''))!==t)t=g.trim();if(!t)return;
+   // رقم طلب أو مستند
+   const num=AI_NUM(text).match(/\d{2,}/);if(num&&!/رصيد|مبيعات|كام|كم/.test(t)){const n=num[0];const o=(S.orders||[]).find(o=>String(o.num)===n||String(o.ref||'').endsWith(n));if(o&&/طلب|اوردر|order/.test(t)){toast('🎙️ الطلب '+o.ref);location.hash='order/'+o.id;return}
+    for(const k of Object.keys(typeof SDK!=='undefined'?SDK:{})){const d=sd_rows(k).find(d=>String(d.ref||d.num||'').endsWith(n));if(d&&/فاتوره|مستند|سند/.test(t)){toast('🎙️ '+(d.ref||n));location.hash=k+'/'+d.id;return}}}
+   // سؤال عن الأرقام: رصيد البنك، مبيعات الشهر...
+   try{const A=typeof ai_ask==='function'&&ai_ask(text);if(A&&!NEW.test(t)&&(/(^| )(رصيد|كام|كم|اجمالي|عدد|صافي)( |$)/.test(t)||/(مبيعات|ايرادات|مصروفات|مصاريف|ربح|ارباح|ضريبه|مشتريات)/.test(t)&&/(شهر|يوم|نهارده|انهارده|امبارح|امس|اسبوع|سنه|عام|يناير|فبراير|مارس|ابريل|مايو|يونيو|يوليو|اغسطس|سبتمبر|اكتوبر|نوفمبر|ديسمبر)/.test(t))){toast('🔍 '+A.label+': '+A.val,false);if(A.h)location.hash=A.h;return}}catch(e){}
+   let page=null;for(const[k,l]of entries()){const L=nw(l).trim();if((' '+t+' ').includes(' '+L+' ')&&(!page||L.length>page[1].length))page=[k,L]}
+   const rec=findRec(t);
+   // الأولوية: اسم صريح لسجل (منتج/صنف...) أطول من اسم الصفحة
+   if(rec&&(!page||rec.n.trim().length>=page[1].length||rec.sc>=100&&page[1].length<5)){toast('🎙️ '+rec.k+': '+rec.name);if(rec.go)rec.go();location.hash=rec.h;render();return}
+   if(!page){const w=t.split(' ');for(const[k,l]of entries()){const lw=nw(l).trim().split(' ');const hit=lw.filter(x=>x.length>2&&w.includes(x)).length;if(hit&&(!page||hit>page[2]))page=[k,l,hit]}}
+   if(page){toast('🎙️ '+text);location.hash=page[0];if(NEW.test(t))setTimeout(()=>{const b=document.querySelector('#main [data-act=new], #main [data-act=sd-new], #main .head .btns>button:not(.ghost)');if(b)b.click()},500);return}
+   if(rec){toast('🎙️ '+rec.k+': '+rec.name);if(rec.go)rec.go();location.hash=rec.h;render();return}
+   // آخر حل: نكتبها في البحث ونعرض النتايج
+   const q=$('#gs-q');if(q){q.value=text.trim();q.dispatchEvent(new Event('input',{bubbles:true}));q.focus();const a=document.querySelector('#gs-d a');if(a){toast('🎙️ '+text+' — اختار من النتايج');return}}
+   toast('سمعت: "'+text+'" — مالقيتش حاجة بالاسم ده',true)}
   let rec=null,on=false;
   function start(){if(!SR){toast('المتصفح لا يدعم الأوامر الصوتية. استخدم Chrome أو Edge',true);return}rec=new SR();rec.lang='ar-SA';rec.continuous=true;rec.interimResults=false;
    rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)act(e.results[i][0].transcript)};
