@@ -22,3 +22,12 @@ alter table public.ohda_docs enable row level security;
 revoke all on public.ohda_links, public.ohda_docs from anon, authenticated;
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('ohda', 'ohda', false, 5242880, array['image/jpeg']);
+
+-- عداد القراءات اليومي حتى لا يتجاوز الحد المجاني
+create table public.ohda_reads (day date primary key, n int not null);
+alter table public.ohda_reads enable row level security;
+revoke all on public.ohda_reads from anon, authenticated;
+create function public.ohda_count_read() returns int language sql security invoker set search_path = '' as
+$$ insert into public.ohda_reads values ((now() at time zone 'utc')::date, 1) on conflict (day) do update set n = public.ohda_reads.n + 1 returning n $$;
+revoke execute on function public.ohda_count_read() from public, anon, authenticated;
+grant execute on function public.ohda_count_read() to service_role;
