@@ -31,3 +31,4 @@ create function public.ohda_count_read() returns int language sql security invok
 $$ insert into public.ohda_reads values ((now() at time zone 'utc')::date, 1) on conflict (day) do update set n = public.ohda_reads.n + 1 returning n $$;
 revoke execute on function public.ohda_count_read() from public, anon, authenticated;
 grant execute on function public.ohda_count_read() to service_role;
+grant select, insert, update on public.ohda_reads to service_role;
